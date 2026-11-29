@@ -1687,13 +1687,11 @@ export default function App() {
                           <th scope="col">{offeringSortHeader('credits', 'Credits')}</th>
                           <th scope="col">{offeringSortHeader('predictedEnrollment', 'Predicted enrollment')}</th>
                           <th scope="col">{offeringSortHeader('programLevel', 'Program level')}</th>
-                          <th scope="col">Type</th>
-                          <th scope="col">Status</th>
                         </tr>
                       </thead>
                       <tbody>
                         {workspaceLoading ? (
-                          <tr><td colSpan="8" className="empty" role="status" aria-live="polite">Loading course offerings…</td></tr>
+                          <tr><td colSpan="6" className="empty" role="status" aria-live="polite">Loading course offerings…</td></tr>
                         ) : pagedOfferings.length ? (
                           pagedOfferings.map((item) => (
                             <tr key={item.id || item._id} className={`offering-row${selectedOfferingIds.includes(String(item.id || item._id)) ? ' offering-selected' : ''}`} onDoubleClick={(event) => {
@@ -1716,17 +1714,11 @@ export default function App() {
                               <td>{item.credits ?? '—'}</td>
                               <td>{item.predictedEnrollment ?? '—'}</td>
                               <td>{item.programLevel || '—'}</td>
-                              <td>
-                                {item.requiresLab ? "Laboratory" : "Lecture"}
-                              </td>
-                              <td>
-                                <span className="ready">Ready</span>
-                              </td>
                             </tr>
                           ))
                         ) : (
                           <tr>
-                            <td colSpan="8" className="empty">
+                            <td colSpan="6" className="empty">
                               {offerings.length ? 'No courses on this page.' : `No course offerings found for ${semester} matching your search.`}
                             </td>
                           </tr>
@@ -1963,7 +1955,7 @@ export default function App() {
                             <div className="constraint-status-icon" aria-hidden="true">{enabled ? '✓' : '–'}</div>
                             <div className="constraint-body">
                               <div className="constraint-title-row">
-                                <div><h3>{item.name || 'Unnamed rule'} <span className="constraint-tooltip" tabIndex="0" role="img" aria-label={`Help: ${item.name || 'scheduling rule'}. ${item.description || 'No description provided.'}`} title={item.description || 'No description provided.'} data-tooltip={item.description || 'No description provided.'}>?</span></h3><span className="constraint-type">{item.type || 'General rule'}</span></div>
+                                <div><h3>{item.name || 'Unnamed rule'} <span className="constraint-tooltip" tabIndex="0" role="img" aria-label={`Help: ${item.name || 'scheduling rule'}. ${item.description || 'No description provided.'}`} data-tooltip={item.description || 'No description provided.'}>?</span></h3><span className="constraint-type">{item.type || 'General rule'}</span></div>
                                 <button
                                   className={`constraint-toggle${enabled ? ' is-on' : ''}`}
                                   type="button"
