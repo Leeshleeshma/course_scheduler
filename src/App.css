@@ -725,7 +725,7 @@ footer span {
 }
 
 .edit-modal {
-  width: min(560px, 100%);
+  width: min(980px, 100%);
   max-height: min(90dvh, 900px);
   overflow-y: auto;
   background: #ffffff;
@@ -804,6 +804,27 @@ footer span {
 .current-assignment > strong { grid-column: 1 / -1; color: #17324d; font-size: 12px; }
 .current-assignment span { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .current-assignment span b { color: #536d7e; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.edit-decision-panel { display: grid; gap: 16px; padding: 0 30px 22px; }
+.edit-decision-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.edit-decision-columns > div, .edit-live-validation, .edit-recommendations { min-width: 0; padding: 14px; border: 1px solid #e2eaed; border-radius: 12px; background: #fbfcfd; }
+.edit-decision-panel h3 { margin: 0 0 10px; color: #17324d; font-size: 13px; }
+.edit-decision-row { display: grid; gap: 4px; padding: 9px 0; border-top: 1px solid #edf1f3; color: #5c7281; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.edit-decision-row strong { color: #25455b; font-size: 11px; }
+.edit-decision-empty { margin: 0; color: #708391; font-size: 11px; line-height: 1.5; }
+.edit-live-validation ul { margin: 0; padding-left: 18px; color: #a0443a; font-size: 11px; line-height: 1.55; }
+.edit-live-validation p { margin: 5px 0 0; font-size: 11px; line-height: 1.5; }
+.validation-ok { color: #247044; }
+.validation-preference { color: #946221; }
+.edit-decision-notice { margin: 16px 30px 0; padding: 12px 14px; border: 1px solid #e8d29d; border-radius: 10px; background: #fffaf0; color: #805c20; font-size: 11px; }
+.edit-decision-notice strong { display: block; margin-bottom: 6px; }
+.edit-decision-notice p { margin: 4px 0; }
+.edit-recommendations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.edit-recommendations h3, .edit-recommendations > p { grid-column: 1 / -1; }
+.edit-recommendation { display: grid; gap: 5px; align-content: start; padding: 11px; border: 1px solid #d9e7e9; border-radius: 10px; background: #f2f9f8; color: #506a76; text-align: left; cursor: pointer; }
+.edit-recommendation:hover { border-color: #68a8a8; background: #e8f5f3; }
+.edit-recommendation strong { color: #174d5b; font-size: 11px; }
+.edit-recommendation span, .edit-recommendation small { font-size: 10px; line-height: 1.45; }
+.edit-decision-notice.preference { border-color: #e8d29d; }
 .edit-conflict-warning {
   margin: 16px 30px 0; padding: 13px 15px; border: 1px solid #f0c8a0;
   border-radius: 10px; background: #fff8ed; color: #785022; font-size: 12px;
@@ -1074,6 +1095,9 @@ footer span {
   .confirmation-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .confirmation-actions button { width: 100%; }
   .edit-modal { width: 100%; max-height: 94dvh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .edit-decision-columns, .edit-recommendations { grid-template-columns: 1fr; }
+  .edit-decision-panel { padding-inline: 16px; }
+  .edit-decision-notice, .edit-conflict-warning { margin-inline: 16px; }
   .edit-modal-header { padding-top: 20px; }
   .edit-modal-header h2 { font-size: 21px; }
   .edit-fields { gap: 14px; }
