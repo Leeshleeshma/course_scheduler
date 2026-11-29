@@ -425,24 +425,32 @@ export default function App() {
   function downloadImportCsvTemplate(kind) {
     const templates = {
       Courses: {
-        headers: ['CourseCode', 'CourseTitle', 'Credits', 'HistoricalEnrollment', 'PredictedEnrollment', 'RequiresLab', 'RequiredEquipment', 'CrossListedWith', 'CoLocationGroup', 'InstructorName', 'RoomNumber'],
-        row: ['CSI 501', 'Algorithms', '3', '40', '42', 'false', 'Projector', '', '', '', ''],
+        headers: ['Semester', 'CourseCode', 'CourseTitle', 'Credits', 'HistoricalEnrollment', 'PredictedEnrollment', 'RequiresLab', 'RequiredEquipment', 'CrossListedWith', 'CoLocationGroup', 'InstructorEmail', 'RoomNumber'],
+        row: [semester, 'CSI 501', 'Algorithms', '3', '40', '42', 'false', 'Projector', '', '', '', ''],
       },
       Instructors: {
-        headers: ['Name', 'QualifiedCourses', 'PreferredCourses', 'MaximumCourseLoad', 'PrefersBackToBack'],
-        row: ['Dr. Jordan Lee', 'CSI 501; CSI 502', 'CSI 501', '3', 'false'],
+        headers: ['InstructorEmail', 'InstructorName', 'AcademicRank', 'QualifiedCourses', 'PreferredCourses', 'MaximumCourseLoad', 'PrefersBackToBack'],
+        row: ['jordan.lee@albany.edu', 'Dr. Jordan Lee', 'Assistant Professor', 'CSI 501; CSI 502', 'CSI 501', '3', 'false'],
       },
       Rooms: {
         headers: ['RoomNumber', 'Building', 'Capacity', 'RoomType', 'Equipment'],
         row: ['D-101', 'Draper', '48', 'Lecture', 'Projector; Whiteboard'],
       },
       InstructorAvailability: {
-        headers: ['InstructorName', 'Day', 'TimeBlock'],
-        row: ['Dr. Jordan Lee', 'Monday', '09:20-10:10'],
+        headers: ['InstructorEmail', 'Semester', 'Day', 'TimeBlock'],
+        row: ['jordan.lee@albany.edu', semester, 'Monday', '09:20-10:10'],
       },
       RoomAvailability: {
         headers: ['RoomNumber', 'Day', 'TimeBlock'],
         row: ['D-101', 'Monday', '09:20-10:10'],
+      },
+      Labs: {
+        headers: ['LabId', 'CourseCode', 'LabSection', 'Capacity', 'Equipment'],
+        row: ['CSI501-L01', 'CSI 501', 'L01', '24', 'Linux workstations'],
+      },
+      Constraints: {
+        headers: ['ConstraintName', 'Description', 'Type', 'Priority', 'Enabled', 'Source'],
+        row: ['No instructor overlap', 'An instructor cannot teach two courses at once.', 'Required', '1', 'true', 'Department rule'],
       },
     }
     const template = templates[kind]
@@ -1698,7 +1706,7 @@ export default function App() {
                           <article className="instructor-card" key={item.id || item.name}>
                             <div className="instructor-card-head">
                               <span className="instructor-avatar" aria-hidden="true">{initials}</span>
-                              <div className="instructor-identity"><h3>{item.name || 'Unnamed instructor'}</h3><span>Instructor</span></div>
+                              <div className="instructor-identity"><h3>{item.name || 'Unnamed instructor'}</h3><span>{item.email || 'Email not provided'}</span></div>
                               <div className="load-badge"><strong>{item.maximumCourseLoad ?? '—'}</strong><small>max courses</small></div>
                             </div>
                             <div className="instructor-card-section">
@@ -1905,15 +1913,18 @@ export default function App() {
                   </div>
                   <details className="import-format-guide">
                     <summary>Sample format and column guide</summary>
-                    <p>Download CSV examples below, or use one Excel workbook with sheets named <b>Courses</b>, <b>Instructors</b>, <b>Rooms</b>, <b>InstructorAvailability</b>, and <b>RoomAvailability</b>. Each sheet uses the same headers as its CSV template. The selected semester ({semester}) is applied to imported courses and availability.</p>
+                    <p>Download CSV examples below, or use one Excel workbook with sheets named <b>CourseOfferings</b>, <b>Instructors</b>, <b>InstructorAvailability</b>, <b>Rooms</b>, <b>Labs</b>, and <b>Constraints</b>. The selected semester ({semester}) is applied to courses and availability. RoomAvailability remains an optional extra sheet. Manage university scheduling blocks in Schedule Settings.</p>
                     <div className="import-template-buttons">
-                      {['Courses', 'Instructors', 'Rooms', 'InstructorAvailability', 'RoomAvailability'].map((kind) => <button type="button" key={kind} onClick={() => downloadImportCsvTemplate(kind)}>Download {kind.replace(/([a-z])([A-Z])/g, '$1 $2')} CSV</button>)}
+                      <a className="sample-workbook-download" href="/Sample.ScheduleSpark.xlsx" download>Download Excel sample</a>
+                      {['Courses', 'Instructors', 'Rooms', 'InstructorAvailability', 'RoomAvailability', 'Labs', 'Constraints'].map((kind) => <button type="button" key={kind} onClick={() => downloadImportCsvTemplate(kind)}>Download {kind.replace(/([a-z])([A-Z])/g, '$1 $2')} CSV</button>)}
                     </div>
                     <div className="import-format-notes">
-                      <p><b>Courses:</b> CourseCode, CourseTitle, Credits, HistoricalEnrollment, PredictedEnrollment, RequiresLab, RequiredEquipment, CrossListedWith, CoLocationGroup, InstructorName, RoomNumber</p>
-                      <p><b>Instructors:</b> Name, QualifiedCourses, PreferredCourses, MaximumCourseLoad, PrefersBackToBack</p>
+                      <p><b>CourseOfferings:</b> Semester, CourseCode, CourseTitle, Credits, HistoricalEnrollment, PredictedEnrollment, RequiresLab, RequiredEquipment, CrossListedWith, CoLocationGroup, InstructorEmail, RoomNumber</p>
+                      <p><b>Instructors:</b> InstructorEmail, InstructorName, AcademicRank, QualifiedCourses, PreferredCourses, MaximumCourseLoad, PrefersBackToBack. Email is required and normalized to lowercase.</p>
+                      <p><b>InstructorAvailability:</b> InstructorEmail or InstructorName, Day, TimeBlock. Either identifier works; if both are present, email is matched first. Semester is optional and, when supplied, must match the selected semester.</p>
                       <p><b>Rooms:</b> RoomNumber, Building, Capacity, RoomType, Equipment</p>
-                      <p><b>Availability sheets:</b> InstructorName or RoomNumber, Day, TimeBlock. Use an approved time block value such as <code>09:20-10:10</code>. Asynchronous instructor availability uses <code>Asynchronous</code> and <code>ASYNC</code>.</p>
+                      <p><b>Availability sheets:</b> InstructorEmail or InstructorName for instructor availability; RoomNumber for room availability; Day and TimeBlock are required. Use an approved time block value such as <code>09:20-10:10</code>. Asynchronous instructor availability uses <code>Asynchronous</code> and <code>ASYNC</code>.</p>
+                      <p><b>Labs:</b> LabId or CourseCode + LabSection, Capacity, Equipment. <b>Constraints:</b> ConstraintName, Description, Type, Priority, Enabled, Source.</p>
                       <small>Separate qualified courses, preferred courses, or equipment items with semicolons. RequiresLab and PrefersBackToBack accept true/false, yes/no, or 1/0. Unrecognized optional InstructorName or RoomNumber references appear as warnings.</small>
                     </div>
                   </details>
@@ -1925,18 +1936,22 @@ export default function App() {
                         <div><strong>{importPreview.batch?.instructors?.length || 0}</strong><span>Instructors</span></div>
                         <div><strong>{importPreview.batch?.rooms?.length || 0}</strong><span>Rooms</span></div>
                         <div><strong>{importPreview.batch?.instructorAvailability?.length || 0}</strong><span>Instructor availability records</span></div>
+                        <div><strong>{importPreview.batch?.labs?.length || 0}</strong><span>Labs</span></div>
+                        <div><strong>{importPreview.batch?.constraints?.length || 0}</strong><span>Constraints</span></div>
                       </div>
                       {(importPreview.errors?.length > 0 || importPreview.warnings?.length > 0) && (
                         <div className="import-issues">
-                          {[...(importPreview.errors || []), ...(importPreview.warnings || [])].slice(0, 30).map((issue, index) => <p className={issue.severity === 'Error' ? 'is-error' : 'is-warning'} key={`${issue.source}-${issue.row}-${index}`}><b>{issue.severity}</b> · {issue.source}{issue.row ? `, row ${issue.row}` : ''}: {issue.message}</p>)}
+                          {[...(importPreview.errors || []), ...(importPreview.warnings || [])].slice(0, 30).map((issue, index) => <p className={issue.severity === 'Error' ? 'is-error' : 'is-warning'} key={`${issue.source}-${issue.row}-${index}`}><b>{issue.severity}</b> · {issue.source}{issue.row ? `, row ${issue.row}` : ''}{issue.field ? ` · ${issue.field}` : ''}: {issue.message}</p>)}
                           {(importPreview.errors.length + importPreview.warnings.length > 30) && <small>Showing the first 30 issues.</small>}
                         </div>
                       )}
                       <div className="import-preview-tables">
                         {[
-                          ['Courses', importPreview.batch?.courses || [], (row) => `${row.courseCode} — ${row.courseTitle} · ${row.predictedEnrollment} enrollment`],
-                          ['Instructors', importPreview.batch?.instructors || [], (row) => `${row.name} · ${row.qualifiedCourses?.length || 0} qualified course(s)`],
-                          ['Rooms', importPreview.batch?.rooms || [], (row) => `${row.roomNumber} · ${row.capacity} seats · ${row.roomType}`],
+                          ['Courses', importPreview.batch?.courses || [], (row) => `${row.id && workspace.offerings?.some((item) => item.courseCode?.toLowerCase() === row.courseCode?.toLowerCase()) ? 'Update' : 'Add'} · Valid · ${row.courseCode} — ${row.courseTitle} · ${row.predictedEnrollment} enrollment`],
+                          ['Instructors', importPreview.batch?.instructors || [], (row) => `${row.id && workspace.instructors?.some((item) => item.email?.trim().toLowerCase() === row.email?.trim().toLowerCase()) ? 'Update' : 'Add'} · Valid · ${row.email} · ${row.name} · ${row.qualifiedCourses?.length || 0} qualified course(s)`],
+                          ['Rooms', importPreview.batch?.rooms || [], (row) => `${row.id && workspace.rooms?.some((item) => item.roomNumber?.toLowerCase() === row.roomNumber?.toLowerCase()) ? 'Update' : 'Add'} · Valid · ${row.roomNumber} · ${row.capacity} seats · ${row.roomType}`],
+                          ['Labs', importPreview.batch?.labs || [], (row) => `Valid · ${row.labId || `${row.courseCode} ${row.labSection}`} · ${row.capacity || 'Capacity not set'}`],
+                          ['Constraints', importPreview.batch?.constraints || [], (row) => `${workspace.constraints?.some((item) => item.name?.toLowerCase() === row.name?.toLowerCase()) ? 'Update' : 'Add'} · Valid · ${row.name} · ${row.type} · Priority ${row.priority}`],
                         ].map(([title, rows, describe]) => (
                           <section key={title}><h4>{title} preview <small>({rows.length})</small></h4>{rows.length ? rows.slice(0, 5).map((row, index) => <p key={row.id || `${title}-${index}`}>{describe(row)}</p>) : <p>No valid {title.toLowerCase()} rows.</p>}{rows.length > 5 && <small>And {rows.length - 5} more…</small>}</section>
                         ))}
@@ -1952,10 +1967,16 @@ export default function App() {
                         <div><strong>{importSummary.instructorsImported}</strong><span>Instructors imported</span></div>
                         <div><strong>{importSummary.roomsImported}</strong><span>Rooms imported</span></div>
                         <div><strong>{importSummary.availabilityRecordsSaved}</strong><span>Availability records saved</span></div>
+                        <div><strong>{importSummary.labsImported || 0}</strong><span>Labs imported</span></div>
+                        <div><strong>{importSummary.constraintsImported || 0}</strong><span>Constraints imported</span></div>
                       </div>
                       {(importSummary.errors?.length > 0 || importSummary.warnings?.length > 0) && <div className="import-issues">{[...(importSummary.errors || []), ...(importSummary.warnings || [])].map((issue, index) => <p className={issue.severity === 'Error' ? 'is-error' : 'is-warning'} key={`${issue.source}-${index}`}><b>{issue.severity}</b> · {issue.source}: {issue.message}</p>)}</div>}
                     </div>
                   )}
+                  <section className="import-summary current-labs-list">
+                    <h3>Laboratories in workspace</h3>
+                    {workspace.labs?.length ? workspace.labs.map((lab) => <p key={lab.id}>{lab.labId || `${lab.courseCode} ${lab.labSection}`} · {lab.capacity || 'Capacity not set'} seats{lab.equipment?.length ? ` · ${lab.equipment.join(', ')}` : ''}</p>) : <p>No laboratory records are available.</p>}
+                  </section>
                 </section>
               )}
             </>
