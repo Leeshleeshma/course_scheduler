@@ -1963,7 +1963,7 @@ export default function App() {
                             <div className="constraint-status-icon" aria-hidden="true">{enabled ? '✓' : '–'}</div>
                             <div className="constraint-body">
                               <div className="constraint-title-row">
-                                <div><h3>{item.name || 'Unnamed rule'} <span className="constraint-tooltip" tabIndex="0" role="img" aria-label={`Help: ${item.name || 'scheduling rule'}. ${item.description || 'No description provided.'}`} title={item.description || 'No description provided.'} data-tooltip={item.description || 'No description provided.'}>?</span></h3><span className="constraint-type">{item.type || 'General rule'}</span></div>
+                                <div><h3>{item.name || 'Unnamed rule'} <span className="constraint-tooltip" tabIndex="0" role="img" aria-label={`Help: ${item.name || 'scheduling rule'}. ${item.description || 'No description provided.'}`} data-tooltip={item.description || 'No description provided.'}>?</span></h3><span className="constraint-type">{item.type || 'General rule'}</span></div>
                                 <button
                                   className={`constraint-toggle${enabled ? ' is-on' : ''}`}
                                   type="button"
