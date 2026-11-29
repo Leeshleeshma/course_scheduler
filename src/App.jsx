@@ -222,6 +222,11 @@ export default function App() {
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [offeringPage, setOfferingPage] = useState(1);
+  const [offeringPageSize, setOfferingPageSize] = useState(10);
+  const [offeringSort, setOfferingSort] = useState({ key: 'courseCode', direction: 'asc' });
+  const [courseDetails, setCourseDetails] = useState(null);
+  const courseDetailsDialogRef = useRef(null);
   const [instructorSearch, setInstructorSearch] = useState("");
   const [roomSearch, setRoomSearch] = useState("");
   const [constraintSearch, setConstraintSearch] = useState("");
@@ -578,6 +583,38 @@ export default function App() {
     return () => document.removeEventListener('keydown', keepFocusInDialog)
   }, [confirmation, editingSection])
 
+  useEffect(() => {
+    if (!courseDetails) return undefined
+    const dialog = courseDetailsDialogRef.current
+    if (!dialog) return undefined
+    const returnFocus = document.activeElement
+    dialog.querySelector('button')?.focus()
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setCourseDetails(null)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const focusable = [...dialog.querySelectorAll('button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+      if (!focusable.length) {
+        event.preventDefault()
+        dialog.focus()
+      } else if (event.shiftKey && document.activeElement === focusable[0]) {
+        event.preventDefault()
+        focusable[focusable.length - 1].focus()
+      } else if (!event.shiftKey && document.activeElement === focusable[focusable.length - 1]) {
+        event.preventDefault()
+        focusable[0].focus()
+      }
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape)
+      if (returnFocus?.isConnected) returnFocus.focus()
+    }
+  }, [courseDetails])
+
   async function loadDrafts(force = false) {
     if (draftsRequestRef.current || (draftsLoaded && !force)) return
     draftsRequestRef.current = true
@@ -830,6 +867,39 @@ export default function App() {
       ),
     [workspace.offerings, search],
   );
+  const sortedOfferings = useMemo(() => {
+    const getValue = (item, key) => ({
+      courseCode: item.courseCode,
+      courseTitle: item.courseTitle,
+      credits: item.credits,
+      predictedEnrollment: item.predictedEnrollment,
+      programLevel: item.programLevel,
+    })[key]
+    return [...offerings].sort((a, b) => {
+      const left = getValue(a, offeringSort.key)
+      const right = getValue(b, offeringSort.key)
+      let result
+      if (left == null && right == null) result = 0
+      else if (left == null) result = 1
+      else if (right == null) result = -1
+      else if (typeof left === 'number' && typeof right === 'number') result = left - right
+      else result = String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' })
+      return result * (offeringSort.direction === 'asc' ? 1 : -1)
+    })
+  }, [offerings, offeringSort])
+  const offeringPageCount = Math.ceil(sortedOfferings.length / offeringPageSize)
+  const pagedOfferings = sortedOfferings.slice((offeringPage - 1) * offeringPageSize, offeringPage * offeringPageSize)
+  const offeringRangeStart = sortedOfferings.length ? (offeringPage - 1) * offeringPageSize + 1 : 0
+  const offeringRangeEnd = Math.min(offeringPage * offeringPageSize, sortedOfferings.length)
+  function sortOfferingsBy(key) {
+    setOfferingSort((current) => current.key === key
+      ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+      : { key, direction: 'asc' })
+  }
+  function offeringSortHeader(key, label) {
+    const active = offeringSort.key === key
+    return <button type="button" className="offering-sort-button" onClick={() => sortOfferingsBy(key)} aria-label={`Sort by ${label}${active ? `, currently ${offeringSort.direction === 'asc' ? 'ascending' : 'descending'}` : ''}`} aria-sort={active ? (offeringSort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}>{label}<span aria-hidden="true">{active ? (offeringSort.direction === 'asc' ? ' ▲' : ' ▼') : ' ↕'}</span></button>
+  }
   const allOfferingIds = workspace.offerings.map((item) => item.id || item._id).filter(Boolean).map(String)
   const allOfferingsSelected = allOfferingIds.length > 0 && allOfferingIds.every((id) => selectedOfferingIds.includes(id))
 
@@ -843,6 +913,11 @@ export default function App() {
   function selectAllOfferings() {
     setSelectedOfferingIds(allOfferingIds)
   }
+  useEffect(() => setOfferingPage(1), [semester, search, offeringPageSize])
+  useEffect(() => {
+    if (offeringPageCount && offeringPage > offeringPageCount) setOfferingPage(offeringPageCount)
+    else if (!offeringPageCount && offeringPage !== 1) setOfferingPage(1)
+  }, [offeringPage, offeringPageCount])
   const filteredInstructors = useMemo(() => workspace.instructors.filter((item) => {
     const qualified = Array.isArray(item.qualifiedCourses) ? item.qualifiedCourses.join(' ') : (item.qualifiedCourses || '')
     const preferred = Array.isArray(item.preferredCourses) ? item.preferredCourses.join(' ') : (item.preferredCourses || '')
@@ -1596,7 +1671,7 @@ export default function App() {
                         onChange={(e) => setSearch(e.target.value)}
                       />
                       <div className="offering-selection-summary">
-                        <span><strong>{selectedOfferingIds.length}</strong> selected · {offerings.length} shown</span>
+                        <span><strong>{selectedOfferingIds.length}</strong> selected · {offerings.length} matching</span>
                         <div className="offering-selection-actions">
                           <button type="button" onClick={selectAllOfferings} disabled={!allOfferingIds.length || allOfferingsSelected}>Select all</button>
                           <button type="button" onClick={() => setSelectedOfferingIds([])} disabled={!selectedOfferingIds.length}>Clear selection</button>
@@ -1607,19 +1682,24 @@ export default function App() {
                       <thead>
                         <tr>
                           <th scope="col" className="offering-select-column">Select</th>
-                          <th scope="col">Course</th>
-                          <th scope="col">Title</th>
-                          <th scope="col">Predicted enrollment</th>
+                          <th scope="col">{offeringSortHeader('courseCode', 'Course code')}</th>
+                          <th scope="col">{offeringSortHeader('courseTitle', 'Course title')}</th>
+                          <th scope="col">{offeringSortHeader('credits', 'Credits')}</th>
+                          <th scope="col">{offeringSortHeader('predictedEnrollment', 'Predicted enrollment')}</th>
+                          <th scope="col">{offeringSortHeader('programLevel', 'Program level')}</th>
                           <th scope="col">Type</th>
                           <th scope="col">Status</th>
                         </tr>
                       </thead>
                       <tbody>
                         {workspaceLoading ? (
-                          <tr><td colSpan="6" className="empty" role="status" aria-live="polite">Loading course offerings…</td></tr>
-                        ) : offerings.length ? (
-                          offerings.map((item) => (
-                            <tr key={item.id || item._id} className={selectedOfferingIds.includes(String(item.id || item._id)) ? 'offering-selected' : ''}>
+                          <tr><td colSpan="8" className="empty" role="status" aria-live="polite">Loading course offerings…</td></tr>
+                        ) : pagedOfferings.length ? (
+                          pagedOfferings.map((item) => (
+                            <tr key={item.id || item._id} className={`offering-row${selectedOfferingIds.includes(String(item.id || item._id)) ? ' offering-selected' : ''}`} onDoubleClick={(event) => {
+                              if (event.target.closest('button, input, select, textarea, a, [role="button"]')) return
+                              setCourseDetails(item)
+                            }}>
                               <td className="offering-select-column">
                                 <input
                                   type="checkbox"
@@ -1633,7 +1713,9 @@ export default function App() {
                                 <b>{item.courseCode}</b>
                               </td>
                               <td>{item.courseTitle}</td>
-                              <td>{item.predictedEnrollment}</td>
+                              <td>{item.credits ?? '—'}</td>
+                              <td>{item.predictedEnrollment ?? '—'}</td>
+                              <td>{item.programLevel || '—'}</td>
                               <td>
                                 {item.requiresLab ? "Laboratory" : "Lecture"}
                               </td>
@@ -1644,13 +1726,28 @@ export default function App() {
                           ))
                         ) : (
                           <tr>
-                            <td colSpan="6" className="empty">
-                              No course offerings found for {semester}.
+                            <td colSpan="8" className="empty">
+                              {offerings.length ? 'No courses on this page.' : `No course offerings found for ${semester} matching your search.`}
                             </td>
                           </tr>
                         )}
                       </tbody>
                     </table>
+                    {!workspaceLoading && <div className="offering-pagination" aria-label="Course offering pagination">
+                      <p className="offering-range" aria-live="polite">Showing {offeringRangeStart}–{offeringRangeEnd} of {sortedOfferings.length} {sortedOfferings.length === 1 ? 'course' : 'courses'}</p>
+                      <div className="offering-pagination-controls">
+                        <label className="offering-page-size">Rows per page
+                          <select aria-label="Courses per page" value={offeringPageSize} onChange={(event) => setOfferingPageSize(Number(event.target.value))}>
+                            {[5, 10, 25, 50].map((size) => <option key={size} value={size}>{size}</option>)}
+                          </select>
+                        </label>
+                        <button type="button" onClick={() => setOfferingPage((page) => Math.max(1, page - 1))} disabled={offeringPage <= 1} aria-label="Previous course page">Previous</button>
+                        <div className="offering-page-numbers" aria-label="Course pages">
+                          {Array.from({ length: offeringPageCount }, (_, index) => index + 1).map((page) => <button type="button" key={page} onClick={() => setOfferingPage(page)} aria-label={`Go to page ${page}`} aria-current={offeringPage === page ? 'page' : undefined}>{page}</button>)}
+                        </div>
+                        <button type="button" onClick={() => setOfferingPage((page) => Math.min(offeringPageCount, page + 1))} disabled={offeringPage >= offeringPageCount} aria-label="Next course page">Next</button>
+                      </div>
+                    </div>}
                   </div>
                   <div className="panel">
                     <h2>Readiness</h2>
@@ -2443,6 +2540,71 @@ export default function App() {
               )}
             </section>
           )}
+          {courseDetails && <div className="modal-backdrop course-details-backdrop" onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCourseDetails(null)
+          }}>
+            <section className="course-details-modal" ref={courseDetailsDialogRef} role="dialog" aria-modal="true" aria-labelledby="course-details-title" tabIndex={-1}>
+              <header className="course-details-header">
+                <div>
+                  <span className="course-details-eyebrow">COURSE DETAILS</span>
+                  <h2 id="course-details-title">{courseDetails.courseCode || 'Course'} <span>— {courseDetails.courseTitle || 'Untitled course'}</span></h2>
+                  <div className="course-details-badges">
+                    <span className="course-detail-badge level">{courseDetails.programLevel || 'Level unavailable'}</span>
+                    <span className={`course-detail-badge${courseDetails.requiresLab ? ' lab' : ''}`}>{courseDetails.requiresLab ? 'Lab required' : 'No lab required'}</span>
+                    <span className="course-detail-badge status">Ready</span>
+                  </div>
+                </div>
+                <button type="button" className="course-details-close" aria-label="Close course details" onClick={() => setCourseDetails(null)}>×</button>
+              </header>
+              <div className="course-details-content">
+                <section className="course-details-section">
+                  <h3>Basic information</h3>
+                  <dl className="course-details-grid">
+                    <div><dt>Course code</dt><dd>{courseDetails.courseCode || '—'}</dd></div>
+                    <div><dt>Course title</dt><dd>{courseDetails.courseTitle || '—'}</dd></div>
+                    <div><dt>Credits</dt><dd>{courseDetails.credits ?? '—'}</dd></div>
+                    <div><dt>Program level</dt><dd>{courseDetails.programLevel || '—'}</dd></div>
+                    <div><dt>Semester</dt><dd>{courseDetails.semester || semester || '—'}</dd></div>
+                    <div><dt>Scheduling status</dt><dd>{courseDetails.isActive === false ? 'Inactive' : 'Ready'}</dd></div>
+                  </dl>
+                </section>
+                <section className="course-details-section">
+                  <h3>Enrollment</h3>
+                  <dl className="course-details-grid">
+                    <div><dt>Historical enrollment</dt><dd>{courseDetails.historicalEnrollment ?? '—'}</dd></div>
+                    <div><dt>Predicted enrollment</dt><dd>{courseDetails.predictedEnrollment ?? '—'}</dd></div>
+                  </dl>
+                </section>
+                <section className="course-details-section">
+                  <h3>Scheduling requirements</h3>
+                  <dl className="course-details-grid">
+                    <div><dt>Requires lab</dt><dd>{courseDetails.requiresLab ? 'Yes' : 'No'}</dd></div>
+                    <div><dt>Required equipment</dt><dd>{Array.isArray(courseDetails.requiredEquipment) && courseDetails.requiredEquipment.length ? courseDetails.requiredEquipment.join(', ') : 'None listed'}</dd></div>
+                    <div><dt>Cross-listed with</dt><dd>{courseDetails.crossListedWith || 'Not cross-listed'}</dd></div>
+                    <div><dt>Co-location group</dt><dd>{courseDetails.coLocationGroup || 'None'}</dd></div>
+                  </dl>
+                </section>
+                <section className="course-details-section">
+                  <h3>Instructor qualifications</h3>
+                  {(() => {
+                    const qualified = workspace.instructors.filter((instructor) => {
+                      const courses = Array.isArray(instructor.qualifiedCourses) ? instructor.qualifiedCourses : [instructor.qualifiedCourses].filter(Boolean)
+                      return courses.some((code) => String(code).toLowerCase() === String(courseDetails.courseCode || '').toLowerCase())
+                    })
+                    return qualified.length ? <ul className="course-details-list">{qualified.map((instructor) => <li key={instructor.id || instructor._id}>{instructor.name || instructor.email || 'Instructor'}</li>)}</ul> : <p className="course-details-muted">No instructor qualifications listed for this course.</p>
+                  })()}
+                </section>
+                <section className="course-details-section">
+                  <h3>Scheduling assignments</h3>
+                  {(() => {
+                    const courseId = String(courseDetails.id || courseDetails._id || '')
+                    const assignments = (draft?.sections || []).filter((section) => String(section.courseOfferingId || '') === courseId || String(section.courseCode || '').toLowerCase() === String(courseDetails.courseCode || '').toLowerCase())
+                    return assignments.length ? <ul className="course-details-list">{assignments.map((section, index) => <li key={`${section.courseOfferingId || courseId}-${index}`}>{[section.day, section.timeBlock, section.instructorName, section.roomNumber].filter(Boolean).join(' · ') || 'Assignment details unavailable'}</li>)}</ul> : <p className="course-details-muted">No scheduling assignments in the current draft.</p>
+                  })()}
+                </section>
+              </div>
+            </section>
+          </div>}
           </div>
           <footer>
             <div className="footer-brand-lockup" aria-label="University at Albany and ScheduleSpark">
