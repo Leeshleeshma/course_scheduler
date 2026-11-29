@@ -883,6 +883,14 @@ footer span {
 .draft-save-state.is-saved { color: #27805a; }
 .workload-panel { margin-top: 24px; padding: 20px; border: 1px solid #e2e9ec; border-radius: 12px; background: #fff; }
 .workload-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 15px; }
+.collapsible-schedule-section > summary { cursor: pointer; list-style: none; }
+.collapsible-schedule-section > summary::-webkit-details-marker { display: none; }
+.collapsible-schedule-section > summary::after { content: '▾'; flex: 0 0 auto; color: #087d88; font-size: 14px; transition: transform .15s ease; }
+.collapsible-schedule-section:not([open]) > summary::after { transform: rotate(-90deg); }
+.collapsible-schedule-section > summary:focus-visible { outline: 3px solid rgba(8,125,136,.2); outline-offset: 3px; border-radius: 7px; }
+.collapsible-schedule-section:not([open]) > summary { margin-bottom: 0; }
+.schedule-utilization-content, .workload-content { display: block; }
+.workload-content .workload-table-scroll { margin-top: 0; }
 .workload-header .eyebrow { margin-bottom: 5px; }
 .workload-header h2 { margin: 0 0 5px; color: #18384e; font-size: 18px; }
 .workload-header p { font-size: 11px; }
@@ -921,6 +929,7 @@ footer span {
 .schedule-summary strong { color: var(--ink); font-size: 13px; margin-right: 3px; }
 .schedule-summary small { margin-left: auto; color: var(--muted); font-size: 10px; }
 .schedule-utilization { margin-bottom: 17px; padding: 17px; border: 1px solid #dce8eb; border-radius: 11px; background: linear-gradient(145deg, #f8fbfc, #fff); }
+.schedule-utilization > summary { margin: 0 0 14px; }
 .utilization-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
 .utilization-header .eyebrow { margin-bottom: 4px; }
 .utilization-header h2 { margin: 0 0 4px; color: #18384e; font-size: 18px; }
@@ -1633,3 +1642,6 @@ html { scroll-behavior: smooth; }
   .sidebar, header, .workflow-progress, .stats { display: none !important; }
   .print-view { color: #111; }
 }
+
+.preferred-courses-section { border-top: 1px solid #f0e7cb; }
+.preferred-course-tags .instructor-tag { border-color: #ecd58b; background: #fff8df; color: #594300; }

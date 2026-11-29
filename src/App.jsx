@@ -837,9 +837,10 @@ export default function App() {
   }
   const filteredInstructors = useMemo(() => workspace.instructors.filter((item) => {
     const qualified = Array.isArray(item.qualifiedCourses) ? item.qualifiedCourses.join(' ') : (item.qualifiedCourses || '')
+    const preferred = Array.isArray(item.preferredCourses) ? item.preferredCourses.join(' ') : (item.preferredCourses || '')
     const availability = item.semesterAvailableBlocks ?? item.availableBlocks
     const blocks = Array.isArray(availability) ? availability.join(' ') : (availability || '')
-    return `${item.name || ''} ${qualified} ${blocks}`.toLowerCase().includes(instructorSearch.toLowerCase())
+    return `${item.name || ''} ${qualified} ${preferred} ${blocks}`.toLowerCase().includes(instructorSearch.toLowerCase())
   }), [workspace.instructors, instructorSearch]);
   const filteredRooms = useMemo(() => workspace.rooms.filter((item) => {
     const searchableValues = [item.roomNumber, item.building, item.roomType, item.equipment, item.availableBlocks]
@@ -1690,6 +1691,7 @@ export default function App() {
                       {filteredInstructors.map((item) => {
                         const instructorId = item.id || item._id
                         const qualifiedCourses = Array.isArray(item.qualifiedCourses) ? item.qualifiedCourses : (item.qualifiedCourses ? [item.qualifiedCourses] : [])
+                        const preferredCourses = Array.isArray(item.preferredCourses) ? item.preferredCourses : (item.preferredCourses ? [item.preferredCourses] : [])
                         const availableBlocks = instructorAvailabilityDraft[instructorId] || []
                         const initials = (item.name || 'Instructor').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
                         return (
@@ -1702,6 +1704,10 @@ export default function App() {
                             <div className="instructor-card-section">
                               <span className="instructor-section-label">QUALIFIED COURSES</span>
                               {qualifiedCourses.length ? <div className="instructor-tags">{qualifiedCourses.map((course) => <span className="instructor-tag" key={course}>{course}</span>)}</div> : <p className="instructor-missing">No course qualifications listed</p>}
+                            </div>
+                            <div className="instructor-card-section preferred-courses-section">
+                              <span className="instructor-section-label">PREFERRED COURSES</span>
+                              {preferredCourses.length ? <div className="instructor-tags preferred-course-tags">{preferredCourses.map((course) => <span className="instructor-tag" key={course}>{course}</span>)}</div> : <p className="instructor-missing">No preferred courses listed</p>}
                             </div>
                             <div className="instructor-card-section availability-section">
                               <span className="instructor-section-label">{semester.toUpperCase()} AVAILABILITY</span>
@@ -1997,11 +2003,12 @@ export default function App() {
                   <span className={`validation-pill ${validationStatus}`} role="status" aria-live="polite">{validationLoading ? <><span className="inline-spinner" aria-hidden="true" />Validating…</> : validationStatus === 'valid' ? '✓ Validated' : validationStatus === 'issues' ? '⚠ Needs review' : '○ Not validated'}</span>
                   <small>Select a card to edit instructor, room, day, or time.</small>
                 </div>
-                <section className="schedule-utilization" aria-labelledby="schedule-utilization-title">
-                  <div className="utilization-header">
+                <details className="schedule-utilization collapsible-schedule-section" close>
+                  <summary className="utilization-header">
                     <div><span className="eyebrow">SCHEDULE OVERVIEW</span><h2 id="schedule-utilization-title">Schedule utilization</h2><p>{hasScheduleFilters ? 'Summary for the courses matching the current filters.' : 'Review how courses, rooms, and instructors are distributed.'}</p></div>
                     <span className="utilization-course-count">{filteredScheduleSections.length} course(s)</span>
-                  </div>
+                  </summary>
+                  <div className="schedule-utilization-content">
                   <div className="utilization-metrics">
                     <article className="utilization-metric"><span>Room utilization</span><strong>{scheduleUtilization.roomUtilization == null ? '—' : `${scheduleUtilization.roomUtilization}%`}</strong><small>{scheduleUtilization.occupiedRoomSlots} of {scheduleUtilization.availableRoomSlots} available room blocks used</small></article>
                     <article className="utilization-metric"><span>Laboratory courses</span><strong>{scheduleUtilization.laboratoryCourses}</strong><small>In the displayed schedule</small></article>
@@ -2040,7 +2047,8 @@ export default function App() {
                       ) : <p className="utilization-empty">No instructor records are available.</p>}
                     </section>
                   </div>
-                </section>
+                  </div>
+                </details>
                 <section className="schedule-filter-panel" aria-label="Filter schedule assignments">
                   <div className="schedule-filter-heading">
                     <div><strong>Filter schedule</strong><span>Showing {filteredScheduleSections.length} of {scheduledCount} courses</span></div>
@@ -2074,15 +2082,16 @@ export default function App() {
                     </div>
                   ))}
                 </div>
-                <section className="workload-panel" aria-labelledby="instructor-workload-title">
-                  <div className="workload-header">
+                <details className="workload-panel collapsible-schedule-section" close>
+                  <summary className="workload-header">
                     <div>
                       <span className="eyebrow">INSTRUCTOR LOAD</span>
                       <h2 id="instructor-workload-title">Instructor workload</h2>
                       <p>Compare assigned courses with each instructor’s maximum load.</p>
                     </div>
                     <span className="workload-count">{instructorWorkload.filter((item) => item.overloaded).length} overloaded</span>
-                  </div>
+                  </summary>
+                  <div className="workload-content">
                   <div className="workload-table-scroll">
                     <table className="workload-table">
                       <thead>
@@ -2109,7 +2118,8 @@ export default function App() {
                       </tbody>
                     </table>
                   </div>
-                </section>
+                  </div>
+                </details>
                 </>
               ) : (
                 <div className="empty-state">
