@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast, { Toaster } from 'react-hot-toast'
 import LoginPage from './login/LoginPage.jsx'
+import WorkspaceFooter from './components/workspace/WorkspaceFooter.jsx'
+import WorkspaceHeader from './components/workspace/WorkspaceHeader.jsx'
+import WorkspaceSidebar from './components/workspace/WorkspaceSidebar.jsx'
+import SemesterManagement from './components/workspace/SemesterManagement.jsx'
+import StatCard from './components/workspace/StatCard.jsx'
+import WorkflowProgress from './components/workspace/WorkflowProgress.jsx'
 import { clearSession, getSessionToken, getSessionUser, logout } from './services/authService.js'
 import "./App.css";
 
@@ -9,14 +15,6 @@ const SCHEDULE_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 function formatScheduleTimeBlock(timeBlock, blocks = []) {
   return blocks.find((block) => block.timeBlock === timeBlock)?.label || timeBlock || 'Unassigned'
-}
-
-function ProfileAvatar({ user }) {
-  const [imageFailed, setImageFailed] = useState(false)
-  const initials = (user.name || user.email || 'U').trim().slice(0, 1).toUpperCase()
-  return user.profilePicture && !imageFailed
-    ? <img src={user.profilePicture} alt="" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} />
-    : <span>{initials}</span>
 }
 
 async function request(path, options = {}) {
@@ -128,89 +126,6 @@ function compareDraftAssignments(draftA, draftB) {
     if (!sectionsA.has(courseKey)) changes.push({ courseCode: sectionB.courseCode, type: 'Course added', from: 'Not in Draft A', to: 'Included in Draft B' })
   }
   return changes
-}
-
-function Stat({ label, value, danger }) {
-  return (
-    <div className="stat">
-      <span>{label}</span>
-      <strong className={danger ? "danger-text" : ""}>{value}</strong>
-    </div>
-  );
-}
-
-function WorkflowProgress({ activeStep, completedSteps, onSelect }) {
-  const steps = [
-    ['planning', 'Plan inputs', 'Review courses and constraints'],
-    ['schedule', 'Build schedule', 'Generate and edit assignments'],
-    ['conflicts', 'Review conflicts', 'Validate required rules'],
-    ['saved', 'Save draft', 'Keep a schedule version'],
-  ]
-
-  return (
-    <nav className="workflow-progress" aria-label="Schedule workflow">
-      {steps.map(([key, title, description], index) => {
-        const complete = completedSteps.includes(key)
-        const active = activeStep === key
-        return (
-          <button
-            className={`workflow-step${active ? ' active' : ''}${complete ? ' complete' : ''}`}
-            key={key}
-            onClick={() => onSelect(key)}
-            aria-current={active ? 'step' : undefined}
-          >
-            <span className="workflow-marker" aria-hidden="true">{complete ? '✓' : index + 1}</span>
-            <span className="workflow-copy">
-              <strong>{title}</strong>
-              <small>{description}</small>
-            </span>
-          </button>
-        )
-      })}
-    </nav>
-  )
-}
-
-function ResourceTable({ title, description, headers, rows }) {
-  return (
-    <section className="panel resource-panel">
-      <div className="panel-title">
-        <div>
-          <h2>{title}</h2>
-          <p>{description}</p>
-        </div>
-        <span className="resource-count">{rows.length} record(s)</span>
-      </div>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              {headers.map((header) => (
-                <th key={header} scope="col">{header}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length ? (
-              rows.map((row, index) => (
-                <tr key={index}>
-                  {row.map((value, cellIndex) => (
-                    <td key={cellIndex}>{value || "—"}</td>
-                  ))}
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={headers.length} className="empty">
-                  No data available.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
 }
 
 function WorkspaceApp({ user, onLogout }) {
@@ -429,6 +344,22 @@ function WorkspaceApp({ user, onLogout }) {
     } catch (error) {
       toast.error(`Could not delete semester: ${error.message}`)
     }
+  }
+
+  async function reviewSemesterDeletion() {
+    setSemesterDeleteConfirmation('')
+
+    try {
+      const drafts = await request('/api/schedules/drafts')
+      const semesterDrafts = (drafts || []).filter((item) => item.semester === semester)
+      setSemesterDraftCount(semesterDrafts.length)
+    } catch (error) {
+      toast.error(`Could not inspect saved drafts: ${error.message}`)
+    }
+  }
+
+  function updateSemesterForm(field, value) {
+    setSemesterForm((current) => ({ ...current, [field]: value }))
   }
 
   function toggleRoomAvailability(roomId, selection) {
@@ -1756,132 +1687,54 @@ function WorkspaceApp({ user, onLogout }) {
       )}
       <a className="skip-to-content" href="#main-content">Skip to main content</a>
       <div className="shell">
-        <aside className="sidebar">
-          <div className="brand">
-            <img src="/schedulespark-logo.svg" alt="ScheduleSpark" />
-            <small>Academic scheduling workspace</small>
-          </div>
-          <button
-            ref={mobileNavToggleRef}
-            id="mobile-navigation-toggle"
-            className="mobile-nav-toggle"
-            type="button"
-            aria-expanded={mobileNavOpen}
-            aria-controls="workspace-navigation"
-            onClick={() => setMobileNavOpen((open) => !open)}
-          >
-            <span className={`hamburger-icon${mobileNavOpen ? ' is-open' : ''}`} aria-hidden="true"><i></i><i></i><i></i></span>
-            <span>{mobileNavOpen ? 'Close menu' : 'Menu'}</span>
-          </button>
-          <nav
-            id="workspace-navigation"
-            className={mobileNavOpen ? 'is-open' : ''}
-            aria-label="Workspace sections"
-          >
-            <button
-              className={view === "planning" ? "active" : ""}
-              aria-current={view === 'planning' ? 'page' : undefined}
-              onClick={() => navigateToView("planning")}
-            >
-              ▦ <span>Planning Workspace</span>
-            </button>
-            <button
-              className={view === "schedule" ? "active" : ""}
-              aria-current={view === 'schedule' ? 'page' : undefined}
-              onClick={() => navigateToView("schedule")}
-            >
-              ▤ <span>Schedule Builder</span>
-            </button>
-            <button
-              className={view === "conflicts" ? "active" : ""}
-              aria-current={view === 'conflicts' ? 'page' : undefined}
-              onClick={() => navigateToView("conflicts")}
-            >
-              ⚠ <span>Conflict Review</span>
-              {conflicts.length > 0 && <em>{conflicts.length}</em>}
-            </button>
-            <button
-              className={view === "saved" ? "active" : ""}
-              aria-current={view === 'saved' ? 'page' : undefined}
-              onClick={() => {
-                navigateToView("saved");
-                loadDrafts();
-              }}
-            >
-              ▣ <span>Saved Drafts</span>
-            </button>
-          </nav>
-          <div className="connection">
-            <i className={connected ? "online" : ""}></i>
-            {connected ? "API connected" : "API not connected"}
-            <small>Team D · Delta</small>
-          </div>
-        </aside>
+        <WorkspaceSidebar
+          view={view}
+          conflictCount={conflicts.length}
+          isConnected={connected}
+          isMobileMenuOpen={mobileNavOpen}
+          mobileMenuToggleRef={mobileNavToggleRef}
+          onToggleMobileMenu={() => setMobileNavOpen((open) => !open)}
+          onNavigate={navigateToView}
+          onOpenSavedDrafts={() => {
+            navigateToView('saved')
+            loadDrafts()
+          }}
+        />
         <main>
           {editPanel}
-          <header>
-            <div>
-              <label className="eyebrow">ACADEMIC SCHEDULING</label>
-              <h1 ref={pageTitleRef} tabIndex={-1}>
-                {view === "planning"
-                  ? "Planning Workspace"
-                  : view === "schedule"
-                    ? "Schedule Builder"
-                    : view === "print"
-                      ? "Print Schedule"
-                    : view === "saved"
-                      ? "Saved Drafts"
-                      : "Conflict Review"}
-              </h1>
-              <p className="welcome-message">Welcome, {user.name?.trim().split(/\s+/)[0] || 'there'}! Plan offerings, generate drafts, and resolve constraints in one place.</p>
-            </div>
-            <div className="controls">
-              <label>
-                Semester
-                <select aria-label="Active semester" value={semester} onChange={(event) => changeSemester(event.target.value)} disabled={!semesters.length || workspaceLoading || loading || savingRoomAvailabilityId || savingInstructorAvailabilityId || savingScheduleBlocks || importLoading || importConfirming}>
-                  {!semesters.length && semester && <option value={semester}>{semester}</option>}
-                  {semesters.map((item) => <option key={item.id || item.name} value={item.name}>{item.name}</option>)}
-                </select>
-              </label>
-              <button onClick={loadWorkspace} disabled={workspaceLoading} aria-label="Refresh planning workspace">{workspaceLoading ? 'Loading…' : '↻ Refresh'}</button>
-              <details className="profile-menu">
-                <summary aria-label="Open account menu"><ProfileAvatar user={user} /></summary>
-                <div className="profile-menu-panel"><strong>{user.name}</strong><span>{user.email}</span><button type="button" onClick={onLogout}>Sign out</button></div>
-              </details>
-            </div>
-          </header>
-          <details className="semester-management">
-            <summary>Manage semesters</summary>
-            <div className="semester-management-panel">
-              <form onSubmit={createSemester} className="semester-create-form">
-                <h2>Add semester</h2>
-                <div className="semester-form-row">
-                  <label>Term<select value={semesterForm.term} onChange={(event) => setSemesterForm((current) => ({ ...current, term: event.target.value }))}><option>Spring</option><option>Summer</option><option>Fall</option><option>Winter</option></select></label>
-                  <label>Year<input type="number" min="2000" max="2100" value={semesterForm.year} onChange={(event) => setSemesterForm((current) => ({ ...current, year: event.target.value }))} required /></label>
-                  <label>Start date<input type="date" value={semesterForm.startDate} onChange={(event) => setSemesterForm((current) => ({ ...current, startDate: event.target.value }))} /></label>
-                  <label>End date<input type="date" value={semesterForm.endDate} onChange={(event) => setSemesterForm((current) => ({ ...current, endDate: event.target.value }))} /></label>
-                </div>
-                <label>Copy settings from<select value={semesterForm.copyFromSemester} onChange={(event) => setSemesterForm((current) => ({ ...current, copyFromSemester: event.target.value }))}><option value="">Create a blank semester</option>{semesters.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
-                <div className="semester-copy-options" aria-label="Settings to copy">
-                  {[
-                    ['copyCourseOfferings', 'Course offerings'],
-                    ['copyInstructorAvailability', 'Instructor availability'],
-                    ['copyRoomAvailability', 'Room availability'],
-                    ['copyUniversityBlocks', 'University blocks'],
-                    ['copyConstraints', 'Constraints'],
-                  ].map(([key, label]) => <label key={key}><input type="checkbox" checked={semesterForm[key]} disabled={!semesterForm.copyFromSemester} onChange={(event) => setSemesterForm((current) => ({ ...current, [key]: event.target.checked }))} />{label}</label>)}
-                </div>
-                <button className="primary" type="submit">Create {semesterForm.term} {semesterForm.year}</button>
-              </form>
-              <section className="semester-delete-form">
-                <h2>Delete active semester</h2>
-                <p>{semesterDraftCount === null ? 'Review semester contents before deletion.' : `${semesterDraftCount} saved draft(s) and ${workspace.offerings.length} course offering(s) will be deleted. Shared instructors, courses, and rooms will remain.`}</p>
-                <button type="button" onClick={async () => { setSemesterDeleteConfirmation(''); try { const drafts = await request('/api/schedules/drafts'); setSemesterDraftCount((drafts || []).filter((item) => item.semester === semester).length) } catch (error) { toast.error(`Could not inspect saved drafts: ${error.message}`) } }}>Review deletion</button>
-                <label>Type <strong>{semester}</strong> to confirm<input value={semesterDeleteConfirmation} onChange={(event) => setSemesterDeleteConfirmation(event.target.value)} disabled={semesterDraftCount === null} /></label>
-                <button type="button" className="danger-button" onClick={deleteSemester} disabled={semesterDraftCount === null || semesterDeleteConfirmation !== semester}>Delete semester and its data</button>
-              </section>
-            </div>
-          </details>
+          <WorkspaceHeader
+            view={view}
+            user={user}
+            semester={semester}
+            semesters={semesters}
+            isBusy={Boolean(
+              workspaceLoading ||
+              loading ||
+              savingRoomAvailabilityId ||
+              savingInstructorAvailabilityId ||
+              savingScheduleBlocks ||
+              importLoading ||
+              importConfirming
+            )}
+            isRefreshing={workspaceLoading}
+            titleRef={pageTitleRef}
+            onChangeSemester={changeSemester}
+            onRefresh={loadWorkspace}
+            onLogout={onLogout}
+          />
+          <SemesterManagement
+            semester={semester}
+            semesters={semesters}
+            semesterForm={semesterForm}
+            semesterDraftCount={semesterDraftCount}
+            offeringCount={workspace.offerings.length}
+            deleteConfirmation={semesterDeleteConfirmation}
+            onChangeForm={updateSemesterForm}
+            onCreate={createSemester}
+            onReviewDeletion={reviewSemesterDeletion}
+            onChangeDeleteConfirmation={setSemesterDeleteConfirmation}
+            onDelete={deleteSemester}
+          />
           {view !== 'print' && <WorkflowProgress
             activeStep={view}
             completedSteps={[
@@ -1893,10 +1746,10 @@ function WorkspaceApp({ user, onLogout }) {
             onSelect={navigateToView}
           />}
           {view !== 'print' && <section className="stats">
-            <Stat label="Course offerings" value={workspace.offerings.length} />
-            <Stat label="Instructors" value={workspace.instructors.length} />
-            <Stat label="Rooms and labs" value={workspace.rooms.length} />
-            <Stat
+            <StatCard label="Course offerings" value={workspace.offerings.length} />
+            <StatCard label="Instructors" value={workspace.instructors.length} />
+            <StatCard label="Rooms and labs" value={workspace.rooms.length} />
+            <StatCard
               label="Open conflicts"
               value={conflicts.length}
               danger={conflicts.length > 0}
@@ -2906,19 +2759,7 @@ function WorkspaceApp({ user, onLogout }) {
             </section>
           </div>}
           </div>
-          <footer>
-            <div className="footer-brand-lockup" aria-label="University at Albany and ScheduleSpark">
-              <a className="footer-ualbany" href="https://www.albany.edu/" target="_blank" rel="noreferrer" aria-label="University at Albany website">
-                <img src="https://www.albany.edu/sites/default/files/UAlbany_Minerva_Informal_Left_PurpleBlack.png" alt="University at Albany" />
-              </a>
-              <span className="footer-brand-divider" aria-hidden="true"></span>
-              <img className="footer-schedulespark" src="/schedulespark-footer.svg" alt="ScheduleSpark" />
-            </div>
-            <div className="footer-copy">
-              <strong>Academic scheduling workspace</strong>
-              <span>{semester} · Plan courses, review conflicts, and manage schedule drafts.</span>
-            </div>
-          </footer>
+          <WorkspaceFooter semester={semester} />
         </main>
       </div>
     </>
@@ -2926,22 +2767,58 @@ function WorkspaceApp({ user, onLogout }) {
 }
 
 export default function App() {
-  const [user, setUser] = useState(() => {
-    try {
-      const token = getSessionToken()
-      if (!token) return null
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-      if (payload.exp * 1000 <= Date.now()) { clearSession(); return null }
-      const savedUser = getSessionUser()
-      return savedUser || { id: payload.sub, name: payload.name, email: payload.email, profilePicture: payload.picture }
-    } catch { clearSession(); return null }
-  })
+  const [user, setUser] = useState(getUserFromStoredSession)
   const onAuthenticated = useCallback((session) => setUser(session.user), [])
-  const onLogout = useCallback(async () => { await logout(); setUser(null) }, [])
-  useEffect(() => {
-    const expire = () => { clearSession(); setUser(null); toast.error('Your session expired. Please sign in again.') }
-    window.addEventListener('schedulespark:session-expired', expire)
-    return () => window.removeEventListener('schedulespark:session-expired', expire)
+  const onLogout = useCallback(async () => {
+    try {
+      await logout()
+    } finally {
+      setUser(null)
+    }
   }, [])
-  return user ? <WorkspaceApp user={user} onLogout={onLogout} /> : <LoginPage onAuthenticated={onAuthenticated} />
+
+  useEffect(() => {
+    function handleSessionExpired() {
+      clearSession()
+      setUser(null)
+      toast.error('Your session expired. Please sign in again.')
+    }
+
+    window.addEventListener('schedulespark:session-expired', handleSessionExpired)
+    return () => window.removeEventListener('schedulespark:session-expired', handleSessionExpired)
+  }, [])
+
+  return user
+    ? <WorkspaceApp user={user} onLogout={onLogout} />
+    : <LoginPage onAuthenticated={onAuthenticated} />
+}
+
+function getUserFromStoredSession() {
+  try {
+    const token = getSessionToken()
+    if (!token) return null
+
+    const encodedPayload = token.split('.')[1]
+    if (!encodedPayload) throw new Error('Stored session token is invalid.')
+
+    const base64Payload = encodedPayload.replace(/-/g, '+').replace(/_/g, '/')
+    const paddedPayload = base64Payload.padEnd(Math.ceil(base64Payload.length / 4) * 4, '=')
+    const payload = JSON.parse(atob(paddedPayload))
+
+    if (!payload.exp || payload.exp * 1000 <= Date.now()) {
+      clearSession()
+      return null
+    }
+
+    const savedUser = getSessionUser()
+    return savedUser || {
+      id: payload.sub,
+      name: payload.name,
+      email: payload.email,
+      profilePicture: payload.picture,
+    }
+  } catch {
+    clearSession()
+    return null
+  }
 }
