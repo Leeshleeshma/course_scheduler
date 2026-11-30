@@ -1,78 +1,46 @@
-import { useState } from 'react'
-import { login } from '../services/loginService.js'
+import { useEffect, useRef, useState } from 'react'
+import { loginWithGoogle } from '../services/authService.js'
 import './LoginPage.css'
 
-function LoginPage() {
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+
+export default function LoginPage({ onAuthenticated }) {
+  const buttonHost = useRef(null)
   const [status, setStatus] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [loading, setLoading] = useState(false)
 
-  async function handleSubmit(event) {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    /** @type {import('../Model/Login.js').LoginCredentials} */
-    const credentials = {
-      email: String(formData.get('email') ?? ''),
-      password: String(formData.get('password') ?? ''),
+  useEffect(() => {
+    let active = true
+    const mountGoogleButton = () => {
+      if (!active || !window.google?.accounts?.id || !buttonHost.current) return false
+      if (!GOOGLE_CLIENT_ID) { setStatus('Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID.'); return true }
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async ({ credential }) => {
+          setLoading(true); setStatus('Verifying your Google account…')
+          try { const session = await loginWithGoogle(credential); onAuthenticated(session) }
+          catch (error) { setStatus(error.message || 'Sign-in failed. Please try again.') }
+          finally { setLoading(false) }
+        },
+      })
+      window.google.accounts.id.renderButton(buttonHost.current, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', width: 320, logo_alignment: 'left' })
+      return true
     }
-    setIsSubmitting(true)
-    setStatus('Sending sign-in request...')
+    if (mountGoogleButton()) return () => { active = false }
+    const interval = window.setInterval(() => { if (mountGoogleButton()) window.clearInterval(interval) }, 150)
+    const timeout = window.setTimeout(() => { window.clearInterval(interval); if (active && !window.google) setStatus('Google sign-in could not load. Check your connection and retry.') }, 10000)
+    return () => { active = false; window.clearInterval(interval); window.clearTimeout(timeout) }
+  }, [onAuthenticated])
 
-    try {
-      await login(credentials)
-      setStatus('Login request completed successfully.')
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Request failed.'
-      setStatus(`Could not sign in: ${message}`)
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  return (
-    <section className="login-page" aria-labelledby="login-title">
-      <div className="login-card">
-        <div className="login-brand" aria-label="Course Scheduler">
-          <span className="login-mark" aria-hidden="true">C</span>
-          <span>Course Scheduler</span>
-        </div>
-
-        <p className="login-eyebrow">ACCOUNT ACCESS</p>
-        <h1 id="login-title">Welcome back.</h1>
-        <p className="login-copy">Sign in to your teaching workspace.</p>
-
-        <form className="login-form" onSubmit={handleSubmit} noValidate>
-          <div className="login-field">
-            <label htmlFor="login-email">Email address</label>
-            <input
-              id="login-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div className="login-field">
-            <label htmlFor="login-password">Password</label>
-            <input
-              id="login-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder="Enter your password"
-            />
-          </div>
-
-          <button className="login-submit" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Signing in...' : 'Sign in'}
-          </button>
-          <p className="login-status" aria-live="polite">{status}</p>
-        </form>
-
-        <p className="login-note">No sign-in is required to explore the app.</p>
-      </div>
+  return <main className="login-page" aria-labelledby="login-title">
+    <section className="login-card">
+      <img className="login-logo" src="/schedulespark-logo.svg" alt="ScheduleSpark" />
+      <p className="login-eyebrow">ACADEMIC SCHEDULING WORKSPACE</p>
+      <h1 id="login-title">Welcome to ScheduleSpark</h1>
+      <p className="login-copy">Sign in to plan courses, build schedules, and review conflicts.</p>
+      <div className={`google-login-button${loading ? ' is-loading' : ''}`} ref={buttonHost} aria-label="Continue with Google" />
+      {loading && <span className="login-spinner" role="status">Verifying your account…</span>}
+      <p className="login-status" role="status" aria-live="polite">{status}</p>
     </section>
-  )
+  </main>
 }
-
-export default LoginPage

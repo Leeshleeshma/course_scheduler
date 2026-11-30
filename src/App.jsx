@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast, { Toaster } from 'react-hot-toast'
+import LoginPage from './login/LoginPage.jsx'
+import { clearSession, getSessionToken, logout } from './services/authService.js'
 import "./App.css";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
@@ -10,12 +12,14 @@ function formatScheduleTimeBlock(timeBlock, blocks = []) {
 }
 
 async function request(path, options = {}) {
+  const token = getSessionToken()
   const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
-    ...options,
   })
 
   const responseText = await response.text()
@@ -29,6 +33,7 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401) { clearSession(); window.dispatchEvent(new Event('schedulespark:session-expired')) }
     const errorMessage =
       data?.message ||
       data?.title ||
@@ -200,7 +205,7 @@ function ResourceTable({ title, description, headers, rows }) {
   );
 }
 
-export default function App() {
+function WorkspaceApp({ user, onLogout }) {
   const [semester, setSemester] = useState("Fall 2026");
   const [semesters, setSemesters] = useState([]);
   const [semesterForm, setSemesterForm] = useState({ term: 'Spring', year: new Date().getFullYear() + 1, startDate: '', endDate: '', copyFromSemester: '', copyCourseOfferings: true, copyInstructorAvailability: false, copyRoomAvailability: false, copyUniversityBlocks: true, copyConstraints: true });
@@ -515,7 +520,9 @@ export default function App() {
     setImportLoading(true)
     setImportSummary(null)
     try {
-      const response = await fetch(`${API_BASE}/api/planning/import/preview`, { method: 'POST', body: formData })
+      const token = getSessionToken()
+      const response = await fetch(`${API_BASE}/api/planning/import/preview`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: formData })
+      if (response.status === 401) { clearSession(); window.dispatchEvent(new Event('schedulespark:session-expired')) }
       const result = await response.json()
       if (!response.ok) throw new Error(result?.message || 'Unable to read the selected import files.')
       setImportPreview(result)
@@ -1832,6 +1839,10 @@ export default function App() {
                 </select>
               </label>
               <button onClick={loadWorkspace} disabled={workspaceLoading} aria-label="Refresh planning workspace">{workspaceLoading ? 'Loading…' : '↻ Refresh'}</button>
+              <details className="profile-menu">
+                <summary aria-label="Open account menu">{user.profilePicture ? <img src={user.profilePicture} alt="" /> : <span>{(user.name || user.email || 'U').slice(0, 1).toUpperCase()}</span>}</summary>
+                <div className="profile-menu-panel"><strong>{user.name}</strong><span>{user.email}</span><button type="button" onClick={onLogout}>Sign out</button></div>
+              </details>
             </div>
           </header>
           <details className="semester-management">
@@ -2907,4 +2918,24 @@ export default function App() {
       </div>
     </>
   );
+}
+
+export default function App() {
+  const [user, setUser] = useState(() => {
+    try {
+      const token = getSessionToken()
+      if (!token) return null
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+      if (payload.exp * 1000 <= Date.now()) { clearSession(); return null }
+      return { id: payload.sub, name: payload.name, email: payload.email, profilePicture: payload.picture }
+    } catch { clearSession(); return null }
+  })
+  const onAuthenticated = useCallback((session) => setUser(session.user), [])
+  const onLogout = useCallback(async () => { await logout(); setUser(null) }, [])
+  useEffect(() => {
+    const expire = () => { clearSession(); setUser(null); toast.error('Your session expired. Please sign in again.') }
+    window.addEventListener('schedulespark:session-expired', expire)
+    return () => window.removeEventListener('schedulespark:session-expired', expire)
+  }, [])
+  return user ? <WorkspaceApp user={user} onLogout={onLogout} /> : <LoginPage onAuthenticated={onAuthenticated} />
 }
