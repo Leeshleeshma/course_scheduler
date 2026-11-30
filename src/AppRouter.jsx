@@ -7,8 +7,6 @@ import {
 } from 'react-router-dom'
 import CourseInputPage from './InputPages/CourseInputPage.jsx'
 import ProfilesPage from './InputPages/ProfilesPage.jsx'
-import LoginPage from './login/LoginPage.jsx'
-import RegistrationPage from './login/RegistrationPage.jsx'
 import EmployeeProfilesPage from './Display/EmployeeProfilesPage.jsx'
 import CourseInputsPage from './Display/CourseInputsPage.jsx'
 
@@ -54,8 +52,6 @@ function AppRouter() {
       <Route path="/profiles" element={<ProfilesPage />} />
       <Route path="/employees" element={<EmployeesRoute />} />
       <Route path="/employees/detail" element={<EmployeeDetailRoute />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegistrationPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

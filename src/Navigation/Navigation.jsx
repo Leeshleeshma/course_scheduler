@@ -7,8 +7,6 @@ const pages = [
   { path: '/course-inputs', label: 'Course inputs', icon: 'course-list' },
   { path: '/profiles', label: 'Teacher profile', icon: 'teacher' },
   { path: '/employees', label: 'Employees', icon: 'employees' },
-  { path: '/login', label: 'Login', icon: 'login' },
-  { path: '/register', label: 'Register', icon: 'register' },
 ]
 
 function Navigation({ isDarkMode, onToggleTheme }) {
