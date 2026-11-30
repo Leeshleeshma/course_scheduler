@@ -1,1 +1,350 @@
-.login-page{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 18% 20%,#f1ebfc 0,transparent 40%),linear-gradient(135deg,#f7f5fb,#fffdf8 62%,#f5f0e4);font-family:Inter,system-ui,sans-serif}.login-card{width:min(100%,460px);padding:48px 42px 38px;border:1px solid #e8e1ef;border-radius:24px;background:#fff;box-shadow:0 24px 80px #34204c1c;text-align:center}.login-logo{width:min(260px,78%);height:auto;margin:0 auto 28px}.login-eyebrow{margin:0 0 10px;color:#9b7622;font-size:11px;font-weight:800;letter-spacing:.15em}.login-card h1{margin:0;color:#38235e;font-size:30px;letter-spacing:-.04em}.login-copy{margin:12px 0 28px;color:#665f70;font-size:15px;line-height:1.6}.google-login-button{display:flex;justify-content:center;min-height:44px}.google-login-button.is-loading{opacity:.55;pointer-events:none}.login-status{min-height:24px;margin:16px 0 0;color:#9b3030;font-size:13px;line-height:1.5}.login-spinner{display:block;margin:12px 0 0;color:#5f4b78;font-size:13px}.login-card iframe{max-width:100%}@media(max-width:520px){.login-page{padding:16px}.login-card{padding:38px 22px 28px;border-radius:18px}.login-card h1{font-size:25px}}
+.login-page {
+  --ualbany-purple: #46166b;
+  --ualbany-deep: #321046;
+  --ualbany-gold: #eeb211;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 30px 24px 54px;
+  background: radial-gradient(ellipse at 13% 12%, #eee6f3 0, transparent 34%), radial-gradient(ellipse at 86% 90%, #fff5d9 0, transparent 31%), #f8f7f9;
+  color: #29232f;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.login-page::before,
+.login-page::after {
+  position: absolute;
+  z-index: -1;
+  content: '';
+  pointer-events: none;
+  border: 1px solid #e8e0ed;
+  border-radius: 50%;
+}
+
+.login-page::before {
+  width: 460px;
+  height: 460px;
+  left: -340px;
+  bottom: -260px;
+  box-shadow: 0 0 0 34px #fff5, 0 0 0 68px #fff3;
+}
+
+.login-page::after {
+  width: 330px;
+  height: 330px;
+  right: -235px;
+  top: -205px;
+}
+
+.login-shell {
+  width: min(100%, 1000px);
+  height: min(560px, calc(100dvh - 100px));
+  min-height: 410px;
+  display: grid;
+  grid-template-columns: 1fr .88fr;
+  overflow: hidden;
+  border: 1px solid #e5deea;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 25px 75px #3018421c;
+}
+
+.login-story {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  padding: 125px 58px 48px;
+  background: linear-gradient(145deg, #f7f4f8, #f5f0f7 66%, #fdf8e8);
+}
+
+.login-story::before {
+  position: absolute;
+  right: -165px;
+  bottom: -210px;
+  width: 440px;
+  height: 440px;
+  border: 1px solid #e5dce9;
+  border-radius: 50%;
+  content: '';
+  box-shadow: 0 0 0 36px #fff5, 0 0 0 72px #fff3;
+}
+
+.login-story::after {
+  position: absolute;
+  right: 48px;
+  top: 43%;
+  width: 5px;
+  height: 52px;
+  border-radius: 9px;
+  background: var(--ualbany-gold);
+  content: '';
+  opacity: .8;
+}
+
+.login-brand-lockup {
+  position: absolute;
+  top: 34px;
+  left: 48px;
+  display: flex;
+  align-items: center;
+  gap: 19px;
+}
+
+.login-ualbany-logo {
+  display: block;
+  width: 196px;
+  height: 48px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.login-brand-divider {
+  width: 1px;
+  height: 33px;
+  background: #d8cfdd;
+}
+
+.login-schedulespark-logo {
+  display: block;
+  width: 146px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.login-eyebrow {
+  z-index: 1;
+  margin: 0 0 15px;
+  color: #765384;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .19em;
+}
+
+.login-story h2 {
+  z-index: 1;
+  margin: 0;
+  color: var(--ualbany-deep);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(42px, 5vw, 58px);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -.045em;
+}
+
+.login-story h2 em {
+  color: var(--ualbany-purple);
+  font-weight: 500;
+}
+
+.login-story-copy {
+  z-index: 1;
+  max-width: 350px;
+  margin: 20px 0 0;
+  color: #625a68;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.login-story-note {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 42px;
+  color: #574d5d;
+  font-size: 12px;
+}
+
+.login-story-note span:first-child {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid #e3d5a9;
+  border-radius: 50%;
+  background: #fff;
+  color: #a47a12;
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 42px 42px 32px;
+  text-align: center;
+}
+
+.login-card-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  margin-bottom: 24px;
+  border: 1px solid #ead58a;
+  border-radius: 13px;
+  background: var(--ualbany-purple);
+  color: var(--ualbany-gold);
+  font-family: Georgia, serif;
+  font-size: 24px;
+  font-style: italic;
+  box-shadow: 0 6px 16px #46166b30;
+}
+
+.login-card .login-eyebrow {
+  margin-bottom: 9px;
+  color: #917126;
+  font-size: 9px;
+}
+
+.login-card h1 {
+  margin: 0;
+  color: var(--ualbany-deep);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -.035em;
+}
+
+.login-copy {
+  max-width: 330px;
+  margin: 12px auto 27px;
+  color: #6a626f;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.google-login-button {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+
+.google-login-button.is-loading {
+  opacity: .55;
+  pointer-events: none;
+}
+
+.login-status {
+  min-height: 22px;
+  margin: 12px 0 0;
+  color: #9b3030;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.login-spinner {
+  display: block;
+  margin: 10px 0 0;
+  color: #5c4470;
+  font-size: 12px;
+}
+
+.login-card iframe {
+  max-width: 100%;
+}
+
+.login-secure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 20px 0 0;
+  color: #817987;
+  font-size: 10px;
+}
+
+.login-secure span {
+  color: #528b62;
+  font-size: 9px;
+}
+
+.login-footer {
+  position: absolute;
+  bottom: 16px;
+  margin: 0;
+  color: #7d7582;
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+
+.login-footer span {
+  padding: 0 5px;
+  color: #b18b27;
+}
+
+@media (max-width: 760px) {
+  .login-page { padding: 14px 14px 34px; }
+  .login-shell {
+    width: min(100%, 480px);
+    height: min(680px, calc(100dvh - 55px));
+    min-height: 0;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(175px, .78fr) minmax(235px, 1fr);
+    border-radius: 18px;
+  }
+  .login-story { justify-content: center; padding: 82px 30px 18px; }
+  .login-brand-lockup { top: 18px; left: 26px; gap: 12px; }
+  .login-ualbany-logo { width: 156px; height: 37px; }
+  .login-brand-divider { height: 26px; }
+  .login-schedulespark-logo { width: 119px; height: 32px; }
+  .login-story::before { right: -190px; bottom: -295px; width: 340px; height: 340px; }
+  .login-story::after { right: 26px; top: auto; bottom: 26px; width: 4px; height: 40px; }
+  .login-story .login-eyebrow { margin-bottom: 8px; font-size: 9px; }
+  .login-story h2 { font-size: clamp(34px, 8vw, 43px); }
+  .login-story-copy { max-width: 370px; margin-top: 10px; font-size: 12px; line-height: 1.55; }
+  .login-story-note { display: none; }
+  .login-card { padding: 24px 24px 20px; }
+  .login-card-mark { width: 35px; height: 35px; margin-bottom: 12px; border-radius: 10px; font-size: 20px; }
+  .login-card h1 { font-size: 25px; }
+  .login-copy { margin: 8px auto 18px; font-size: 12px; }
+  .login-secure { margin-top: 14px; }
+  .login-status { min-height: 18px; margin-top: 9px; }
+  .login-footer { bottom: 8px; font-size: 9px; }
+}
+
+@media (max-height: 650px) and (min-width: 761px) {
+  .login-page { padding-top: 12px; padding-bottom: 32px; }
+  .login-shell { height: calc(100dvh - 58px); min-height: 0; }
+  .login-story { padding-top: 95px; padding-bottom: 30px; }
+  .login-brand-lockup { top: 22px; }
+  .login-story-note { margin-top: 22px; }
+  .login-card { padding-top: 24px; padding-bottom: 20px; }
+  .login-card-mark { width: 34px; height: 34px; margin-bottom: 13px; }
+  .login-copy { margin: 8px auto 15px; }
+  .login-secure { margin-top: 12px; }
+  .login-footer { bottom: 7px; }
+}
+
+@media (max-width: 390px) {
+  .login-shell { grid-template-rows: minmax(160px, .72fr) minmax(235px, 1fr); }
+  .login-story { padding-right: 20px; padding-left: 20px; }
+  .login-brand-lockup { left: 18px; gap: 9px; }
+  .login-ualbany-logo { width: 135px; }
+  .login-schedulespark-logo { width: 105px; }
+  .login-card { padding-right: 16px; padding-left: 16px; }
+}
+
+@media (max-width: 760px) and (max-height: 560px) {
+  .login-shell { grid-template-rows: minmax(0, .72fr) minmax(0, 1fr); }
+  .login-story { padding: 58px 20px 8px; }
+  .login-story-copy { display: none; }
+  .login-story .login-eyebrow { margin-bottom: 5px; }
+  .login-story h2 { font-size: 27px; }
+  .login-card { padding-top: 12px; padding-bottom: 10px; }
+  .login-card-mark { display: none; }
+  .login-card .login-eyebrow { margin-bottom: 5px; }
+  .login-card h1 { font-size: 21px; }
+  .login-copy { margin: 5px auto 10px; line-height: 1.4; }
+  .login-status { min-height: 14px; margin-top: 5px; font-size: 10px; }
+  .login-secure { margin-top: 8px; }
+}

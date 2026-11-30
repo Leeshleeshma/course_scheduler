@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast, { Toaster } from 'react-hot-toast'
 import LoginPage from './login/LoginPage.jsx'
-import { clearSession, getSessionToken, logout } from './services/authService.js'
+import { clearSession, getSessionToken, getSessionUser, logout } from './services/authService.js'
 import "./App.css";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
@@ -9,6 +9,14 @@ const SCHEDULE_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 function formatScheduleTimeBlock(timeBlock, blocks = []) {
   return blocks.find((block) => block.timeBlock === timeBlock)?.label || timeBlock || 'Unassigned'
+}
+
+function ProfileAvatar({ user }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  const initials = (user.name || user.email || 'U').trim().slice(0, 1).toUpperCase()
+  return user.profilePicture && !imageFailed
+    ? <img src={user.profilePicture} alt="" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} />
+    : <span>{initials}</span>
 }
 
 async function request(path, options = {}) {
@@ -1825,10 +1833,7 @@ function WorkspaceApp({ user, onLogout }) {
                       ? "Saved Drafts"
                       : "Conflict Review"}
               </h1>
-              <p>
-                Plan offerings, generate drafts, and resolve constraints in one
-                place.
-              </p>
+              <p className="welcome-message">Welcome, {user.name?.trim().split(/\s+/)[0] || 'there'}! Plan offerings, generate drafts, and resolve constraints in one place.</p>
             </div>
             <div className="controls">
               <label>
@@ -1840,7 +1845,7 @@ function WorkspaceApp({ user, onLogout }) {
               </label>
               <button onClick={loadWorkspace} disabled={workspaceLoading} aria-label="Refresh planning workspace">{workspaceLoading ? 'Loading…' : '↻ Refresh'}</button>
               <details className="profile-menu">
-                <summary aria-label="Open account menu">{user.profilePicture ? <img src={user.profilePicture} alt="" /> : <span>{(user.name || user.email || 'U').slice(0, 1).toUpperCase()}</span>}</summary>
+                <summary aria-label="Open account menu"><ProfileAvatar user={user} /></summary>
                 <div className="profile-menu-panel"><strong>{user.name}</strong><span>{user.email}</span><button type="button" onClick={onLogout}>Sign out</button></div>
               </details>
             </div>
@@ -2927,7 +2932,8 @@ export default function App() {
       if (!token) return null
       const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
       if (payload.exp * 1000 <= Date.now()) { clearSession(); return null }
-      return { id: payload.sub, name: payload.name, email: payload.email, profilePicture: payload.picture }
+      const savedUser = getSessionUser()
+      return savedUser || { id: payload.sub, name: payload.name, email: payload.email, profilePicture: payload.picture }
     } catch { clearSession(); return null }
   })
   const onAuthenticated = useCallback((session) => setUser(session.user), [])

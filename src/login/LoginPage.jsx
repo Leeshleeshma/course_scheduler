@@ -33,14 +33,29 @@ export default function LoginPage({ onAuthenticated }) {
   }, [onAuthenticated])
 
   return <main className="login-page" aria-labelledby="login-title">
-    <section className="login-card">
-      <img className="login-logo" src="/schedulespark-logo.svg" alt="ScheduleSpark" />
-      <p className="login-eyebrow">ACADEMIC SCHEDULING WORKSPACE</p>
-      <h1 id="login-title">Welcome to ScheduleSpark</h1>
-      <p className="login-copy">Sign in to plan courses, build schedules, and review conflicts.</p>
-      <div className={`google-login-button${loading ? ' is-loading' : ''}`} ref={buttonHost} aria-label="Continue with Google" />
-      {loading && <span className="login-spinner" role="status">Verifying your account…</span>}
-      <p className="login-status" role="status" aria-live="polite">{status}</p>
-    </section>
+    <div className="login-shell">
+      <section className="login-story" aria-label="ScheduleSpark overview">
+        <div className="login-brand-lockup">
+          <img className="login-ualbany-logo" src="https://www.albany.edu/sites/default/files/UAlbany_Minerva_Informal_Left_PurpleBlack.png" alt="University at Albany" />
+          <span className="login-brand-divider" aria-hidden="true" />
+          <img className="login-schedulespark-logo" src="/schedulespark-logo.svg" alt="ScheduleSpark" />
+        </div>
+        <p className="login-eyebrow">UNIVERSITY AT ALBANY</p>
+        <h2>Plan with<br /><em>purpose.</em></h2>
+        <p className="login-story-copy">Bring courses, people, and spaces together in a schedule that works for everyone.</p>
+        <div className="login-story-note"><span aria-hidden="true">✦</span><span>One calm place to plan the semester ahead.</span></div>
+      </section>
+      <section className="login-card">
+        <div className="login-card-mark" aria-hidden="true">S</div>
+        <p className="login-eyebrow">YOUR WORKSPACE AWAITS</p>
+        <h1 id="login-title">Sign in to continue</h1>
+        <p className="login-copy">Use your Google account to access your ScheduleSpark workspace.</p>
+        <div className={`google-login-button${loading ? ' is-loading' : ''}`} ref={buttonHost} aria-label="Continue with Google" />
+        {loading && <span className="login-spinner" role="status">Verifying your account…</span>}
+        <p className="login-status" role="status" aria-live="polite">{status}</p>
+        <p className="login-secure"><span aria-hidden="true">●</span> Secure sign-in with Google</p>
+      </section>
+    </div>
+    <p className="login-footer">ScheduleSpark <span>·</span> Academic planning, in sync.</p>
   </main>
 }
