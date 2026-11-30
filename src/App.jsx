@@ -91,7 +91,6 @@ function getConflictExplanation(conflict) {
     INSTRUCTOR_MAX_LOAD: 'The instructor has more assigned courses than their maximum course load.',
     ROOM_UNASSIGNED: 'No room is assigned. Select a room that meets the course requirements.',
     ROOM_CAPACITY: 'The room has fewer seats than the course’s predicted enrollment.',
-    ROOM_TYPE_MISMATCH: 'This course requires a laboratory room, but the selected room is not a lab.',
     ROOM_EQUIPMENT_MISSING: 'The selected room does not have all equipment required by the course.',
     ROOM_UNAVAILABLE: 'The room is not available during the selected day and time block.',
     ROOM_OVERLAP: 'The same room is assigned to multiple courses at the same time.',
@@ -146,7 +145,7 @@ function WorkspaceApp({ user, onLogout }) {
   const [validationStatus, setValidationStatus] = useState('pending');
   const [savedDraftId, setSavedDraftId] = useState(null);
   const [conflicts, setConflicts] = useState([]);
-  const [scheduleFilters, setScheduleFilters] = useState({ courseCode: '', instructorId: '', roomId: '', day: '', timeBlock: '', type: '', status: '' });
+  const [scheduleFilters, setScheduleFilters] = useState({ courseCode: '', instructorId: '', roomId: '', day: '', timeBlock: '', status: '' });
   const [view, setView] = useState(() => {
     const requestedView = window.location.hash.slice(1)
     return ['planning', 'schedule', 'conflicts', 'saved', 'print'].includes(requestedView) ? requestedView : 'planning'
@@ -284,7 +283,7 @@ function WorkspaceApp({ user, onLogout }) {
     setSemesterDeleteConfirmation('')
     setSemesterDraftCount(null)
     setSelectedOfferingIds([])
-    setWorkspace({ offerings: [], instructors: [], rooms: [], constraints: [], scheduleBlocks: [], labs: [] })
+    setWorkspace({ offerings: [], instructors: [], rooms: [], constraints: [], scheduleBlocks: [] })
     setDraft(null)
     setSavedDraftId(null)
     setConflicts([])
@@ -338,7 +337,7 @@ function WorkspaceApp({ user, onLogout }) {
       toast.success(`${semester} deleted.`)
       if (remaining.length) changeSemester(remaining[0].name)
       else {
-        setWorkspace({ offerings: [], instructors: [], rooms: [], constraints: [], scheduleBlocks: [], labs: [] })
+        setWorkspace({ offerings: [], instructors: [], rooms: [], constraints: [], scheduleBlocks: [] })
         setSemester('')
       }
     } catch (error) {
@@ -495,8 +494,8 @@ function WorkspaceApp({ user, onLogout }) {
   function downloadImportCsvTemplate(kind) {
     const templates = {
       Courses: {
-        headers: ['Semester', 'CourseCode', 'CourseTitle', 'Credits', 'HistoricalEnrollment', 'PredictedEnrollment', 'NumberOfSections', 'RequiresLab', 'RequiredEquipment', 'CrossListedWith', 'CoLocationGroup', 'InstructorEmail', 'RoomNumber'],
-        row: [semester, 'CSI 501', 'Algorithms', '3', '40', '42', '1', 'false', 'Projector', '', '', '', ''],
+        headers: ['Semester', 'CourseCode', 'CourseTitle', 'Credits', 'HistoricalEnrollment', 'PredictedEnrollment', 'NumberOfSections', 'RequiredEquipment', 'CrossListedWith', 'CoLocationGroup', 'InstructorEmail', 'RoomNumber'],
+        row: [semester, 'CSI 501', 'Algorithms', '3', '40', '42', '1', 'Projector', '', '', '', ''],
       },
       Instructors: {
         headers: ['InstructorEmail', 'InstructorName', 'AcademicRank', 'QualifiedCourses', 'PreferredCourses', 'PreferredTimeBlocks', 'MaximumCourseLoad', 'PrefersBackToBack'],
@@ -513,10 +512,6 @@ function WorkspaceApp({ user, onLogout }) {
       RoomAvailability: {
         headers: ['RoomNumber', 'Day', 'TimeBlock'],
         row: ['D-101', 'Monday', '09:20-10:10'],
-      },
-      Labs: {
-        headers: ['LabId', 'CourseCode', 'LabSection', 'Capacity', 'Equipment'],
-        row: ['CSI501-L01', 'CSI 501', 'L01', '24', 'Linux workstations'],
       },
       Constraints: {
         headers: ['ConstraintName', 'Description', 'Type', 'Priority', 'Enabled', 'Source'],
@@ -761,7 +756,7 @@ function WorkspaceApp({ user, onLogout }) {
       setSavedDraftId(id)
       setValidationStatus('pending')
       setConflicts([])
-      setScheduleFilters({ courseCode: '', instructorId: '', roomId: '', day: '', timeBlock: '', type: '', status: '' })
+      setScheduleFilters({ courseCode: '', instructorId: '', roomId: '', day: '', timeBlock: '', status: '' })
       navigateToView("schedule");
       setMessage("Saved draft opened.");
       try {
@@ -1009,8 +1004,7 @@ function WorkspaceApp({ user, onLogout }) {
   const days = SCHEDULE_DAYS;
   const scheduleDays = [...days, 'Asynchronous'];
   const enabledInstructorBlocks = (workspace.scheduleBlocks || []).filter((block) => block.enabled && block.courseTypes?.length)
-  const editCourseType = editingSection?.isLab ? 'Laboratory' : 'Lecture'
-  const editAllowedBlocks = (workspace.scheduleBlocks || []).filter((block) => block.enabled && block.courseTypes?.includes(editCourseType))
+  const editAllowedBlocks = (workspace.scheduleBlocks || []).filter((block) => block.enabled && block.courseTypes?.includes('Lecture'))
   const editDecision = useMemo(() => {
     if (!editingSection) return { qualified: [], recommendations: [], issues: [], warnings: [], workload: 0, course: null }
     const section = editingSection
@@ -1036,13 +1030,12 @@ function WorkspaceApp({ user, onLogout }) {
     const selectedRoom = workspace.rooms.find((item) => item.id === editForm.roomId)
     const requiredEquipment = course?.requiredEquipment || []
     const roomSuitable = (room) => (!course || room.capacity >= (course.predictedEnrollment || 0))
-      && (section.isLab ? /lab/i.test(room.roomType || '') : /lecture/i.test(room.roomType || ''))
       && requiredEquipment.every((equipment) => (room.equipment || []).some((item) => normalize(item) === normalize(equipment)))
     const roomAvailability = (room) => (room.availableBlocks || []).some((entry) => matchesAvailability(entry, editForm.day, editForm.timeBlock))
     const roomConflict = (room) => !isAsync && sections.some((item) => item.courseCode?.toLowerCase() !== section.courseCode?.toLowerCase() && item.roomId === room.id && item.day === editForm.day && item.timeBlock === editForm.timeBlock)
     const issues = []
     const warnings = []
-    if (!editAllowedBlocks.some((block) => block.timeBlock === editForm.timeBlock)) issues.push('Select an approved time block for this course type.')
+    if (!editAllowedBlocks.some((block) => block.timeBlock === editForm.timeBlock)) issues.push('Select an approved lecture time block.')
     if (!editForm.instructorId) issues.push('Assign an instructor.')
     else if (selectedInstructor && !selectedInstructor.qualifies) issues.push(`${selectedInstructor.name} is not qualified to teach ${section.courseCode}.`)
     if (selectedInstructor?.qualifies && !selectedInstructor.available) issues.push(`${selectedInstructor.name} is not available at ${editForm.day} ${editForm.timeBlock}.`)
@@ -1099,10 +1092,9 @@ function WorkspaceApp({ user, onLogout }) {
     const roomMatches = !scheduleFilters.roomId || (scheduleFilters.roomId === '__unassigned__' ? !section.roomId : section.roomId === scheduleFilters.roomId)
     const dayMatches = !scheduleFilters.day || section.day === scheduleFilters.day
     const timeMatches = !scheduleFilters.timeBlock || (scheduleFilters.timeBlock === '__unassigned__' ? !section.timeBlock : section.timeBlock === scheduleFilters.timeBlock)
-    const typeMatches = !scheduleFilters.type || (scheduleFilters.type === 'lab' ? section.isLab : !section.isLab)
     const hasConflict = conflictCourseCodes.has((section.courseCode || '').toLowerCase())
     const statusMatches = !scheduleFilters.status || (scheduleFilters.status === 'conflict' ? hasConflict : !hasConflict)
-    return courseMatches && instructorMatches && roomMatches && dayMatches && timeMatches && typeMatches && statusMatches
+    return courseMatches && instructorMatches && roomMatches && dayMatches && timeMatches && statusMatches
   }), [draft?.sections, scheduleFilters, conflictCourseCodes])
   const scheduleInstructorOptions = [...new Map([
     ...workspace.instructors.map((item) => [item.id, { id: item.id, name: item.name }]),
@@ -1134,7 +1126,6 @@ function WorkspaceApp({ user, onLogout }) {
       occupiedRoomSlots,
       availableRoomSlots,
       coursesPerDay,
-      laboratoryCourses: sections.filter((section) => section.isLab).length,
       unassignedRooms: sections.filter((section) => !section.roomId && section.timeBlock !== 'ASYNC').length,
       unassignedInstructors: sections.filter((section) => !section.instructorId).length,
       periods,
@@ -1185,7 +1176,7 @@ function WorkspaceApp({ user, onLogout }) {
       setValidationStatus('pending')
       setSavedDraftId(null)
       setConflicts([])
-      setScheduleFilters({ courseCode: '', instructorId: '', roomId: '', day: '', timeBlock: '', type: '', status: '' })
+      setScheduleFilters({ courseCode: '', instructorId: '', roomId: '', day: '', timeBlock: '', status: '' })
       navigateToView('schedule')
 
       try {
@@ -1294,7 +1285,6 @@ function WorkspaceApp({ user, onLogout }) {
     const requiredEquipment = Array.isArray(section.requiredEquipment) ? section.requiredEquipment : []
     const isRoomSuitable = (room) =>
       Number(room.capacity || 0) >= Number(section.predictedEnrollment || 0) &&
-      (!section.isLab || /lab/i.test(room.roomType || '')) &&
       requiredEquipment.every((equipment) => (room.equipment || []).some((available) => normalized(available) === normalized(equipment)))
     const roomIsFree = (roomId, day, timeBlock) => !otherSections.some((item) => item.roomId === roomId && item.day === day && item.timeBlock === timeBlock)
     const instructorIsFree = (instructorId, day, timeBlock) => !otherSections.some((item) => item.instructorId === instructorId && item.day === day && item.timeBlock === timeBlock)
@@ -1321,7 +1311,7 @@ function WorkspaceApp({ user, onLogout }) {
       assignment: { instructorId: instructor.id },
     })
 
-    const courseType = section.isLab ? 'Laboratory' : 'Lecture'
+    const courseType = 'Lecture'
     const candidateDays = SCHEDULE_DAYS
     const candidateTimes = (workspace.scheduleBlocks || []).filter((block) => block.enabled && block.courseTypes?.includes(courseType)).map((block) => block.timeBlock)
     for (const day of candidateDays) {
@@ -1515,7 +1505,7 @@ function WorkspaceApp({ user, onLogout }) {
               <option value="">Unassigned</option>
 
               {workspace.rooms.map((item) => {
-                const suitability = editDecision.course && item.capacity >= (editDecision.course.predictedEnrollment || 0) && (editingSection.isLab ? /lab/i.test(item.roomType || '') : /lecture/i.test(item.roomType || '')) && (editDecision.course.requiredEquipment || []).every((equipment) => (item.equipment || []).some((value) => value.toLowerCase() === equipment.toLowerCase()))
+                const suitability = editDecision.course && item.capacity >= (editDecision.course.predictedEnrollment || 0) && (editDecision.course.requiredEquipment || []).every((equipment) => (item.equipment || []).some((value) => value.toLowerCase() === equipment.toLowerCase()))
                 return <option value={item.id} key={item.id}>
                   {item.roomNumber} · {item.roomType || 'Room'} · Capacity {item.capacity}{item.equipment?.length ? ` · ${item.equipment.join(', ')}` : ''}{suitability === false ? ' · Not suitable' : ''}
                 </option>
@@ -1584,7 +1574,7 @@ function WorkspaceApp({ user, onLogout }) {
             <div>
               <h3>Rooms for this course</h3>
               {workspace.rooms.length ? workspace.rooms.map((room) => {
-                const suitable = editDecision.course && room.capacity >= (editDecision.course.predictedEnrollment || 0) && (editingSection.isLab ? /lab/i.test(room.roomType || '') : /lecture/i.test(room.roomType || '')) && (editDecision.course.requiredEquipment || []).every((equipment) => (room.equipment || []).some((value) => value.toLowerCase() === equipment.toLowerCase()))
+                const suitable = editDecision.course && room.capacity >= (editDecision.course.predictedEnrollment || 0) && (editDecision.course.requiredEquipment || []).every((equipment) => (room.equipment || []).some((value) => value.toLowerCase() === equipment.toLowerCase()))
                 const available = editForm.day === 'Asynchronous' || (room.availableBlocks || []).some((entry) => String(entry).toLowerCase().replace(/\s+/g, ' ') === `${editForm.day} ${editForm.timeBlock}`.toLowerCase().replace(/\s+/g, ' '))
                 const busy = draft?.sections?.some((item) => item.courseCode?.toLowerCase() !== editingSection.courseCode?.toLowerCase() && item.roomId === room.id && item.day === editForm.day && item.timeBlock === editForm.timeBlock)
                 return <article className="edit-decision-row room" key={room.id}><strong>{room.roomNumber} · {room.roomType || 'Room'} · {room.capacity} seats</strong><span>Equipment: {(room.equipment || []).join(', ') || 'None listed'}</span><span>{suitable ? 'Suitable' : 'Does not meet course requirements'} · {available ? 'Available' : 'Unavailable'}{busy ? ' · Already assigned' : ''}</span></article>
@@ -1748,7 +1738,7 @@ function WorkspaceApp({ user, onLogout }) {
           {view !== 'print' && <section className="stats">
             <StatCard label="Course offerings" value={workspace.offerings.length} />
             <StatCard label="Instructors" value={workspace.instructors.length} />
-            <StatCard label="Rooms and labs" value={workspace.rooms.length} />
+            <StatCard label="Rooms" value={workspace.rooms.length} />
             <StatCard
               label="Open conflicts"
               value={conflicts.length}
@@ -1765,7 +1755,7 @@ function WorkspaceApp({ user, onLogout }) {
                 {[
                   ["offerings", "Course Offerings"],
                   ["instructors", "Instructors"],
-                  ["rooms", "Rooms & Labs"],
+                  ["rooms", "Rooms"],
                   ["constraints", "Constraints"],
                   ["timeblocks", "University Blocks"],
                   ["import", "Import Data"],
@@ -1884,7 +1874,7 @@ function WorkspaceApp({ user, onLogout }) {
                     {[
                       ["Offerings", workspace.offerings.length],
                       ["Instructor availability", workspace.instructors.length],
-                      ["Rooms and laboratories", workspace.rooms.length],
+                      ["Rooms", workspace.rooms.length],
                       ["Required constraints", workspace.constraints.length],
                     ].map(([label, count]) => (
                       <div className="readiness" key={label}>
@@ -1989,7 +1979,7 @@ function WorkspaceApp({ user, onLogout }) {
                   <div className="room-header">
                     <div>
                       <span className="eyebrow">SPACE RESOURCES</span>
-                      <h2>Rooms and laboratories</h2>
+                      <h2>Rooms</h2>
                       <p>Review room capacity, type, equipment, and availability before assigning courses.</p>
                     </div>
                     <span className="room-total">{filteredRooms.length} <small>of {workspace.rooms.length} spaces</small></span>
@@ -2002,17 +1992,16 @@ function WorkspaceApp({ user, onLogout }) {
                     <span>Capacity and facilities are shown for each space.</span>
                   </div>
                   {workspaceLoading ? (
-                    <div className="room-empty" role="status" aria-live="polite"><span className="loading-spinner" aria-hidden="true" /><h3>Loading rooms and laboratories…</h3></div>
+                    <div className="room-empty" role="status" aria-live="polite"><span className="loading-spinner" aria-hidden="true" /><h3>Loading rooms…</h3></div>
                   ) : filteredRooms.length ? (
                     <div className="room-grid">
                       {filteredRooms.map((item) => {
                         const equipment = Array.isArray(item.equipment) ? item.equipment : (item.equipment ? [item.equipment] : [])
                         const availableBlocks = Array.isArray(item.availableBlocks) ? item.availableBlocks : (item.availableBlocks ? [item.availableBlocks] : [])
-                        const isLab = `${item.roomType || ''}`.toLowerCase().includes('lab')
                         return (
-                          <article className={`room-card${isLab ? ' lab-room' : ''}`} key={item.id || `${item.building}-${item.roomNumber}`}>
+                          <article className="room-card" key={item.id || `${item.building}-${item.roomNumber}`}>
                             <div className="room-card-head">
-                              <span className="room-icon" aria-hidden="true">{isLab ? '⚗' : '▦'}</span>
+                              <span className="room-icon" aria-hidden="true">▦</span>
                               <div className="room-identity"><span>{item.building || 'Building not specified'}</span><h3>{item.roomNumber || 'Unnamed room'}</h3></div>
                               <span className="room-type-badge">{item.roomType || 'Room'}</span>
                             </div>
@@ -2046,7 +2035,7 @@ function WorkspaceApp({ user, onLogout }) {
                       })}
                     </div>
                   ) : (
-                    <div className="room-empty"><span className="empty-state-icon" aria-hidden="true">⌕</span><h3>{workspace.rooms.length ? 'No rooms match your search.' : 'No rooms or laboratories found.'}</h3><p>{workspace.rooms.length ? 'Try a different room number, building, type, or equipment.' : 'Room resources will appear here when they are available.'}</p></div>
+                    <div className="room-empty"><span className="empty-state-icon" aria-hidden="true">⌕</span><h3>{workspace.rooms.length ? 'No rooms match your search.' : 'No rooms found.'}</h3><p>{workspace.rooms.length ? 'Try a different room number, building, type, or equipment.' : 'Room resources will appear here when they are available.'}</p></div>
                   )}
                 </section>
               )}
@@ -2056,7 +2045,7 @@ function WorkspaceApp({ user, onLogout }) {
                     <div>
                       <span className="eyebrow">SEMESTER CONFIGURATION · {semester.toUpperCase()}</span>
                       <h2>University scheduling blocks</h2>
-                      <p>Enable approved blocks and choose whether each can be used for lectures, laboratories, or both. Block times are fixed by the university.</p>
+                      <p>Enable approved blocks for lectures. Block times are fixed by the university.</p>
                     </div>
                     <button className="primary" type="button" onClick={saveScheduleBlocks} disabled={workspaceLoading || savingScheduleBlocks || !scheduleBlockDraft.length}>
                       {savingScheduleBlocks && <span className="inline-spinner" aria-hidden="true" />}
@@ -2075,7 +2064,7 @@ function WorkspaceApp({ user, onLogout }) {
                           </div>
                           <fieldset disabled={!block.enabled}>
                             <legend>Available for</legend>
-                            {['Lecture', 'Laboratory'].map((courseType) => (
+                            {['Lecture'].map((courseType) => (
                               <label key={courseType}><input type="checkbox" disabled={block.enabled && block.courseTypes?.length === 1 && block.courseTypes.includes(courseType)} checked={block.courseTypes?.includes(courseType) || false} onChange={(event) => updateScheduleBlock(block.timeBlock, (current) => ({ ...current, courseTypes: event.target.checked ? [...new Set([...(current.courseTypes || []), courseType])] : (current.courseTypes || []).filter((item) => item !== courseType) }))} />{courseType}</label>
                             ))}
                           </fieldset>
@@ -2162,19 +2151,19 @@ function WorkspaceApp({ user, onLogout }) {
                   </div>
                   <details className="import-format-guide">
                     <summary>Sample format and column guide</summary>
-                    <p>Download CSV examples below, or use one Excel workbook with sheets named <b>CourseOfferings</b>, <b>Instructors</b>, <b>InstructorAvailability</b>, <b>Rooms</b>, <b>Labs</b>, and <b>Constraints</b>. The selected semester ({semester}) is applied to courses and availability. RoomAvailability remains an optional extra sheet. Manage university scheduling blocks in Schedule Settings.</p>
+                    <p>Download CSV examples below, or use one Excel workbook with sheets named <b>CourseOfferings</b>, <b>Instructors</b>, <b>InstructorAvailability</b>, <b>Rooms</b>, and <b>Constraints</b>. The selected semester ({semester}) is applied to courses and availability. RoomAvailability remains an optional extra sheet. Manage university scheduling blocks in Schedule Settings.</p>
                     <div className="import-template-buttons">
                       <a className="sample-workbook-download" href="/Sample.ScheduleSpark.xlsx" download>Download Excel sample</a>
-                      {['Courses', 'Instructors', 'Rooms', 'InstructorAvailability', 'RoomAvailability', 'Labs', 'Constraints'].map((kind) => <button type="button" key={kind} onClick={() => downloadImportCsvTemplate(kind)}>Download {kind.replace(/([a-z])([A-Z])/g, '$1 $2')} CSV</button>)}
+                      {['Courses', 'Instructors', 'Rooms', 'InstructorAvailability', 'RoomAvailability', 'Constraints'].map((kind) => <button type="button" key={kind} onClick={() => downloadImportCsvTemplate(kind)}>Download {kind.replace(/([a-z])([A-Z])/g, '$1 $2')} CSV</button>)}
                     </div>
                     <div className="import-format-notes">
-                    <p><b>CourseOfferings:</b> Semester, CourseCode, CourseTitle, Credits, HistoricalEnrollment, PredictedEnrollment, NumberOfSections, RequiresLab, RequiredEquipment, CrossListedWith, CoLocationGroup, InstructorEmail, RoomNumber</p>
+                    <p><b>CourseOfferings:</b> Semester, CourseCode, CourseTitle, Credits, HistoricalEnrollment, PredictedEnrollment, NumberOfSections, RequiredEquipment, CrossListedWith, CoLocationGroup, InstructorEmail, RoomNumber</p>
                       <p><b>Instructors:</b> InstructorEmail, InstructorName, AcademicRank, QualifiedCourses, PreferredCourses, PreferredTimeBlocks, MaximumCourseLoad, PrefersBackToBack. Email is required and normalized to lowercase.</p>
                       <p><b>InstructorAvailability:</b> InstructorEmail or InstructorName, Day, TimeBlock. Either identifier works; if both are present, email is matched first. Semester is optional and, when supplied, must match the selected semester.</p>
                       <p><b>Rooms:</b> RoomNumber, Building, Capacity, RoomType, Equipment</p>
                       <p><b>Availability sheets:</b> InstructorEmail or InstructorName for instructor availability; RoomNumber for room availability; Day and TimeBlock are required. Use an approved time block value such as <code>09:20-10:10</code>. Asynchronous instructor availability uses <code>Asynchronous</code> and <code>ASYNC</code>.</p>
-                      <p><b>Labs:</b> LabId or CourseCode + LabSection, Capacity, Equipment. <b>Constraints:</b> ConstraintName, Description, Type, Priority, Enabled, Source.</p>
-                      <small>Separate qualified courses, preferred courses, or equipment items with semicolons. RequiresLab and PrefersBackToBack accept true/false, yes/no, or 1/0. Unrecognized optional InstructorName or RoomNumber references appear as warnings.</small>
+                      <p><b>Constraints:</b> ConstraintName, Description, Type, Priority, Enabled, Source.</p>
+                      <small>Separate qualified courses, preferred courses, or equipment items with semicolons. PrefersBackToBack accepts true/false, yes/no, or 1/0. Unrecognized optional InstructorName or RoomNumber references appear as warnings.</small>
                     </div>
                   </details>
                   {importPreview && (
@@ -2185,7 +2174,6 @@ function WorkspaceApp({ user, onLogout }) {
                         <div><strong>{importPreview.batch?.instructors?.length || 0}</strong><span>Instructors</span></div>
                         <div><strong>{importPreview.batch?.rooms?.length || 0}</strong><span>Rooms</span></div>
                         <div><strong>{importPreview.batch?.instructorAvailability?.length || 0}</strong><span>Instructor availability records</span></div>
-                        <div><strong>{importPreview.batch?.labs?.length || 0}</strong><span>Labs</span></div>
                         <div><strong>{importPreview.batch?.constraints?.length || 0}</strong><span>Constraints</span></div>
                       </div>
                       {(importPreview.errors?.length > 0 || importPreview.warnings?.length > 0) && (
@@ -2199,7 +2187,6 @@ function WorkspaceApp({ user, onLogout }) {
                           ['Courses', importPreview.batch?.courses || [], (row) => `${row.id && workspace.offerings?.some((item) => item.courseCode?.toLowerCase() === row.courseCode?.toLowerCase()) ? 'Update' : 'Add'} · Valid · ${row.courseCode} — ${row.courseTitle} · ${row.predictedEnrollment} enrollment`],
                           ['Instructors', importPreview.batch?.instructors || [], (row) => `${row.id && workspace.instructors?.some((item) => item.email?.trim().toLowerCase() === row.email?.trim().toLowerCase()) ? 'Update' : 'Add'} · Valid · ${row.email} · ${row.name} · ${row.qualifiedCourses?.length || 0} qualified course(s)`],
                           ['Rooms', importPreview.batch?.rooms || [], (row) => `${row.id && workspace.rooms?.some((item) => item.roomNumber?.toLowerCase() === row.roomNumber?.toLowerCase()) ? 'Update' : 'Add'} · Valid · ${row.roomNumber} · ${row.capacity} seats · ${row.roomType}`],
-                          ['Labs', importPreview.batch?.labs || [], (row) => `Valid · ${row.labId || `${row.courseCode} ${row.labSection}`} · ${row.capacity || 'Capacity not set'}`],
                           ['Constraints', importPreview.batch?.constraints || [], (row) => `${workspace.constraints?.some((item) => item.name?.toLowerCase() === row.name?.toLowerCase()) ? 'Update' : 'Add'} · Valid · ${row.name} · ${row.type} · Priority ${row.priority}`],
                         ].map(([title, rows, describe]) => (
                           <section key={title}><h4>{title} preview <small>({rows.length})</small></h4>{rows.length ? rows.slice(0, 5).map((row, index) => <p key={row.id || `${title}-${index}`}>{describe(row)}</p>) : <p>No valid {title.toLowerCase()} rows.</p>}{rows.length > 5 && <small>And {rows.length - 5} more…</small>}</section>
@@ -2216,16 +2203,11 @@ function WorkspaceApp({ user, onLogout }) {
                         <div><strong>{importSummary.instructorsImported}</strong><span>Instructors imported</span></div>
                         <div><strong>{importSummary.roomsImported}</strong><span>Rooms imported</span></div>
                         <div><strong>{importSummary.availabilityRecordsSaved}</strong><span>Availability records saved</span></div>
-                        <div><strong>{importSummary.labsImported || 0}</strong><span>Labs imported</span></div>
                         <div><strong>{importSummary.constraintsImported || 0}</strong><span>Constraints imported</span></div>
                       </div>
                       {(importSummary.errors?.length > 0 || importSummary.warnings?.length > 0) && <div className="import-issues">{[...(importSummary.errors || []), ...(importSummary.warnings || [])].map((issue, index) => <p className={issue.severity === 'Error' ? 'is-error' : 'is-warning'} key={`${issue.source}-${index}`}><b>{issue.severity}</b> · {issue.source}: {issue.message}</p>)}</div>}
                     </div>
                   )}
-                  <section className="import-summary current-labs-list">
-                    <h3>Laboratories in workspace</h3>
-                    {workspace.labs?.length ? workspace.labs.map((lab) => <p key={lab.id}>{lab.labId || `${lab.courseCode} ${lab.labSection}`} · {lab.capacity || 'Capacity not set'} seats{lab.equipment?.length ? ` · ${lab.equipment.join(', ')}` : ''}</p>) : <p>No laboratory records are available.</p>}
-                  </section>
                 </section>
               )}
             </>
@@ -2281,7 +2263,6 @@ function WorkspaceApp({ user, onLogout }) {
                   <div className="schedule-utilization-content">
                   <div className="utilization-metrics">
                     <article className="utilization-metric"><span>Room utilization</span><strong>{scheduleUtilization.roomUtilization == null ? '—' : `${scheduleUtilization.roomUtilization}%`}</strong><small>{scheduleUtilization.occupiedRoomSlots} of {scheduleUtilization.availableRoomSlots} available room blocks used</small></article>
-                    <article className="utilization-metric"><span>Laboratory courses</span><strong>{scheduleUtilization.laboratoryCourses}</strong><small>In the displayed schedule</small></article>
                     <article className={`utilization-metric${scheduleUtilization.unassignedRooms ? ' has-warning' : ''}`}><span>Unassigned rooms</span><strong>{scheduleUtilization.unassignedRooms}</strong><small>Courses without a room</small></article>
                     <article className={`utilization-metric${scheduleUtilization.unassignedInstructors ? ' has-warning' : ''}`}><span>Unassigned instructors</span><strong>{scheduleUtilization.unassignedInstructors}</strong><small>Courses without an instructor</small></article>
                   </div>
@@ -2322,7 +2303,7 @@ function WorkspaceApp({ user, onLogout }) {
                 <section className="schedule-filter-panel" aria-label="Filter schedule assignments">
                   <div className="schedule-filter-heading">
                     <div><strong>Filter schedule</strong><span>Showing {filteredScheduleSections.length} of {scheduledCount} courses</span></div>
-                    <button type="button" onClick={() => setScheduleFilters({ courseCode: '', instructorId: '', roomId: '', day: '', timeBlock: '', type: '', status: '' })} disabled={!hasScheduleFilters}>Clear filters</button>
+                    <button type="button" onClick={() => setScheduleFilters({ courseCode: '', instructorId: '', roomId: '', day: '', timeBlock: '', status: '' })} disabled={!hasScheduleFilters}>Clear filters</button>
                   </div>
                   <div className="schedule-filter-grid">
                     <label>Course code<input type="search" placeholder="Search course code" value={scheduleFilters.courseCode} onChange={(event) => setScheduleFilters((current) => ({ ...current, courseCode: event.target.value }))} /></label>
@@ -2330,7 +2311,6 @@ function WorkspaceApp({ user, onLogout }) {
                     <label>Room<select value={scheduleFilters.roomId} onChange={(event) => setScheduleFilters((current) => ({ ...current, roomId: event.target.value }))}><option value="">All rooms</option><option value="__unassigned__">Unassigned</option>{scheduleRoomOptions.map((item) => <option key={item.id} value={item.id}>{item.name || 'Unnamed room'}</option>)}</select></label>
                     <label>Day<select value={scheduleFilters.day} onChange={(event) => setScheduleFilters((current) => ({ ...current, day: event.target.value }))}><option value="">All days</option>{scheduleDays.map((day) => <option key={day} value={day}>{day}</option>)}</select></label>
                     <label>Time block<select value={scheduleFilters.timeBlock} onChange={(event) => setScheduleFilters((current) => ({ ...current, timeBlock: event.target.value }))}><option value="">All time blocks</option><option value="__unassigned__">Unassigned</option>{scheduleTimeOptions.map((time) => <option key={time} value={time}>{formatScheduleTimeBlock(time, workspace.scheduleBlocks)}</option>)}</select></label>
-                    <label>Course type<select value={scheduleFilters.type} onChange={(event) => setScheduleFilters((current) => ({ ...current, type: event.target.value }))}><option value="">Lecture and laboratory</option><option value="lecture">Lecture</option><option value="lab">Laboratory</option></select></label>
                     <label>Validation status<select value={scheduleFilters.status} onChange={(event) => setScheduleFilters((current) => ({ ...current, status: event.target.value }))} disabled={validationStatus === 'pending' || validationLoading}><option value="">All statuses</option><option value="valid">Valid</option><option value="conflict">Conflict</option></select></label>
                   </div>
                 </section>
@@ -2340,8 +2320,8 @@ function WorkspaceApp({ user, onLogout }) {
                       <h3><span>{day}</span><span className="day-count">{filteredScheduleSections.filter((section) => section.day === day).length}</span></h3>
                       {filteredScheduleSections.filter((section) => section.day === day)
                         .map((s, i) => (
-                          <button className={`course ${s.isLab ? 'lab' : ''}`} key={`${s.courseCode}-${i}`} onClick={() => startEdit(s)} aria-label={`Edit ${s.courseCode} ${s.isLab ? 'laboratory' : 'lecture'} assignment`}>
-                            <span className="course-topline"><b>{s.courseCode}</b><span className="course-kind">{s.isLab ? "Lab" : "Lecture"}</span></span>
+                          <button className="course" key={`${s.courseCode}-${i}`} onClick={() => startEdit(s)} aria-label={`Edit ${s.courseCode} assignment`}>
+                            <span className="course-topline"><b>{s.courseCode}</b><span className="course-kind">Lecture</span></span>
                             <strong className="course-time">{formatScheduleTimeBlock(s.timeBlock, workspace.scheduleBlocks)}</strong>
                             <span className="course-meta">⌖ {s.timeBlock === 'ASYNC' ? 'Online / asynchronous' : s.roomNumber || "Room unassigned"}</span>
                             <span className="course-meta">◉ {s.instructorName || "Instructor unassigned"}</span>
@@ -2702,7 +2682,6 @@ function WorkspaceApp({ user, onLogout }) {
                   <h2 id="course-details-title">{courseDetails.courseCode || 'Course'} <span>— {courseDetails.courseTitle || 'Untitled course'}</span></h2>
                   <div className="course-details-badges">
                     <span className="course-detail-badge level">{courseDetails.programLevel || 'Level unavailable'}</span>
-                    <span className={`course-detail-badge${courseDetails.requiresLab ? ' lab' : ''}`}>{courseDetails.requiresLab ? 'Lab required' : 'No lab required'}</span>
                     <span className="course-detail-badge status">Ready</span>
                   </div>
                 </div>
@@ -2731,7 +2710,6 @@ function WorkspaceApp({ user, onLogout }) {
                 <section className="course-details-section">
                   <h3>Scheduling requirements</h3>
                   <dl className="course-details-grid">
-                    <div><dt>Requires lab</dt><dd>{courseDetails.requiresLab ? 'Yes' : 'No'}</dd></div>
                     <div><dt>Required equipment</dt><dd>{Array.isArray(courseDetails.requiredEquipment) && courseDetails.requiredEquipment.length ? courseDetails.requiredEquipment.join(', ') : 'None listed'}</dd></div>
                     <div><dt>Cross-listed with</dt><dd>{courseDetails.crossListedWith || 'Not cross-listed'}</dd></div>
                     <div><dt>Co-location group</dt><dd>{courseDetails.coLocationGroup || 'None'}</dd></div>

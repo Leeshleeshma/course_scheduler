@@ -370,7 +370,6 @@ tr.offering-selected { background: #f3fafa; }
 .course-details-badges { display: flex; flex-wrap: wrap; gap: 7px; }
 .course-detail-badge { padding: 5px 9px; border: 1px solid #e3dfea; border-radius: 20px; background: #f7f5f8; color: #594967; font-size: 10px; font-weight: 750; }
 .course-detail-badge.level { border-color: #e7d799; background: #fff8df; color: #654d00; }
-.course-detail-badge.lab { border-color: #e7d799; background: #fff8df; color: #654d00; }
 .course-detail-badge.status { border-color: #cce5d6; background: #eff8f2; color: #216944; }
 .course-details-close { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f1edf4; color: var(--ualbany-purple); font-size: 25px; line-height: 1; cursor: pointer; }
 .course-details-close:hover { background: #e7deec; }
@@ -1045,7 +1044,6 @@ footer span {
 }
 .course:hover { transform: translateY(-2px); border-color: #9bcfd3; box-shadow: 0 5px 13px rgba(28, 65, 89, .1); }
 .course:focus-visible { outline: 3px solid #006b78; outline-offset: 2px; }
-.course.lab { border-left-color: #8264bd; }
 .course-topline { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
 .course-topline b { font-size: 12px; }
 .course-kind { color: #536d7e; background: #f1f5f6; border-radius: 10px; padding: 3px 6px; font-size: 9px; }
@@ -1306,7 +1304,7 @@ footer span { color: #718696; }
   .instructor-toolbar { align-items: stretch; flex-direction: column; }
 }
 
-/* Rooms and laboratory cards */
+/* Room cards */
 .room-panel { padding: 26px; }
 .room-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 21px; }
 .room-header h2 { margin: 0 0 6px; color: #18384e; font-size: 21px; letter-spacing: -.45px; }
@@ -1323,15 +1321,12 @@ footer span { color: #718696; }
 .room-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .room-card { display: grid; align-content: start; min-width: 0; padding: 16px; border: 1px solid #e0e8ec; border-top: 3px solid #6c93a6; border-radius: 12px; background: linear-gradient(150deg, #fff 0%, #fcfefe 100%); box-shadow: 0 3px 12px rgba(24,54,75,.035); transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .room-card:hover { transform: translateY(-2px); border-color: #c5d9de; box-shadow: 0 8px 20px rgba(24,54,75,.075); }
-.room-card.lab-room { border-top-color: #8069a9; }
 .room-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .room-icon { display: grid; place-items: center; flex: 0 0 39px; width: 39px; height: 39px; border-radius: 12px; background: #edf4f6; color: #365f73; font-size: 17px; }
-.lab-room .room-icon { background: #f1eef8; color: #5d4786; }
 .room-identity { min-width: 0; }
 .room-identity > span { display: block; margin-bottom: 3px; overflow: hidden; color: #708491; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .room-identity h3 { overflow: hidden; color: #193b52; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .room-type-badge { flex: 0 0 auto; max-width: 35%; margin-left: auto; padding: 5px 8px; overflow: hidden; border: 1px solid #dbe5e8; border-radius: 20px; background: #f7fafb; color: #405e70; font-size: 9px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-.lab-room .room-type-badge { border-color: #ddd5eb; background: #f7f4fb; color: #5d4786; }
 .room-capacity { position: relative; display: flex; align-items: baseline; gap: 5px; margin-top: 14px; padding: 11px 12px; border: 1px solid #e5ecef; border-radius: 9px; background: #f8fafb; }
 .room-capacity strong { color: #24485e; font-size: 20px; letter-spacing: -.4px; }
 .room-capacity > span { color: #536d7e; font-size: 10px; }
@@ -1643,7 +1638,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ualbany-purple
 .conflict-quick-fixes button { color: var(--ualbany-purple) !important; border-color: #cbbbd8 !important; background: #f8f5fa !important; }
 .course { border-color: #e4dfe8; border-left-color: var(--ualbany-purple); }
 .course:hover { border-color: #bca7cd; }
-.course.lab { border-left-color: #b88700; }
 .course:focus-visible { outline-color: var(--ualbany-purple); }
 .course-hint, .course-time { color: var(--ualbany-purple); }
 .day h3 { color: var(--ualbany-purple); border-bottom: 2px solid var(--ualbany-gold); }
