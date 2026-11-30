@@ -202,7 +202,10 @@ function ResourceTable({ title, description, headers, rows }) {
 
 export default function App() {
   const [semester, setSemester] = useState("Fall 2026");
-  const [semesterInput, setSemesterInput] = useState("Fall 2026");
+  const [semesters, setSemesters] = useState([]);
+  const [semesterForm, setSemesterForm] = useState({ term: 'Spring', year: new Date().getFullYear() + 1, startDate: '', endDate: '', copyFromSemester: '', copyCourseOfferings: true, copyInstructorAvailability: false, copyRoomAvailability: false, copyUniversityBlocks: true, copyConstraints: true });
+  const [semesterDeleteConfirmation, setSemesterDeleteConfirmation] = useState('');
+  const [semesterDraftCount, setSemesterDraftCount] = useState(null);
   const [selectedOfferingIds, setSelectedOfferingIds] = useState([]);
   const [workspace, setWorkspace] = useState({
     offerings: [],
@@ -236,7 +239,10 @@ export default function App() {
   const [scheduleBlockDraft, setScheduleBlockDraft] = useState([]);
   const [savingScheduleBlocks, setSavingScheduleBlocks] = useState(false);
   const [instructorAvailabilityDraft, setInstructorAvailabilityDraft] = useState({});
+  const [instructorSettingsDraft, setInstructorSettingsDraft] = useState({});
+  const [roomAvailabilityDraft, setRoomAvailabilityDraft] = useState({});
   const [savingInstructorAvailabilityId, setSavingInstructorAvailabilityId] = useState(null);
+  const [savingRoomAvailabilityId, setSavingRoomAvailabilityId] = useState(null);
   const [importFiles, setImportFiles] = useState([]);
   const [importPreview, setImportPreview] = useState(null);
   const [importSummary, setImportSummary] = useState(null);
@@ -320,16 +326,118 @@ export default function App() {
       // the full list separately so users can also see and re-enable disabled rules.
       const [nextWorkspace, constraints] = await Promise.all([
         request(`/api/planning/workspace/${encodeURIComponent(semester)}`),
-        request('/api/constraints'),
+        request(`/api/constraints?semester=${encodeURIComponent(semester)}`),
       ])
       setWorkspace({ ...nextWorkspace, constraints })
       setConnected(true);
       setMessage(`Planning data loaded for ${semester}.`);
+      toast.success(`${semester} planning data loaded.`)
     } catch (error) {
       setConnected(false);
       setMessage(`Backend connection failed: ${error.message}`);
     } finally {
       setWorkspaceLoading(false);
+    }
+  }
+
+  async function loadSemesters() {
+    try {
+      const records = await request('/api/planning/semesters')
+      setSemesters(records || [])
+    } catch (error) {
+      toast.error(`Could not load semesters: ${error.message}`)
+    }
+  }
+
+  function changeSemester(nextSemester) {
+    const name = nextSemester.trim()
+    if (!name || name === semester) return
+    if (draft && !savedDraftId && !window.confirm('You have an unsaved schedule draft. Switch semesters and discard this working draft?')) return
+    setSemesterDeleteConfirmation('')
+    setSemesterDraftCount(null)
+    setSelectedOfferingIds([])
+    setWorkspace({ offerings: [], instructors: [], rooms: [], constraints: [], scheduleBlocks: [], labs: [] })
+    setDraft(null)
+    setSavedDraftId(null)
+    setConflicts([])
+    setValidationStatus('pending')
+    setEditingSection(null)
+    setCourseDetails(null)
+    setImportPreview(null)
+    setImportSummary(null)
+    setImportFiles([])
+    setSemester(name)
+    setMessage(`Loading planning data for ${name}…`)
+  }
+
+  async function createSemester(event) {
+    event.preventDefault()
+    const name = `${semesterForm.term} ${semesterForm.year}`
+    try {
+      const created = await request('/api/planning/semesters', {
+        method: 'POST',
+        body: JSON.stringify({
+          name, term: semesterForm.term, year: Number(semesterForm.year),
+          startDate: semesterForm.startDate || null, endDate: semesterForm.endDate || null,
+          copyFromSemester: semesterForm.copyFromSemester || null,
+          copyCourseOfferings: semesterForm.copyCourseOfferings,
+          copyInstructorAvailability: semesterForm.copyInstructorAvailability,
+          copyRoomAvailability: semesterForm.copyRoomAvailability,
+          copyUniversityBlocks: semesterForm.copyUniversityBlocks,
+          copyConstraints: semesterForm.copyConstraints,
+        }),
+      })
+      setSemesters((current) => [...current, created].sort((a, b) => a.year - b.year || a.term.localeCompare(b.term)))
+      setSemesterForm((current) => ({ ...current, copyFromSemester: '' }))
+      changeSemester(created.name)
+      toast.success(`${created.name} created.`)
+    } catch (error) {
+      toast.error(`Could not create semester: ${error.message}`)
+    }
+  }
+
+  async function deleteSemester() {
+    if (draft && !savedDraftId && !window.confirm('This also discards the unsaved schedule draft currently open. Continue?')) return
+    try {
+      await request(`/api/planning/semesters/${encodeURIComponent(semester)}`, {
+        method: 'DELETE', body: JSON.stringify({ confirmationName: semesterDeleteConfirmation }),
+      })
+      const remaining = semesters.filter((item) => item.name !== semester)
+      setSemesters(remaining)
+      setSemesterDeleteConfirmation('')
+      setDraft(null)
+      setSavedDraftId(null)
+      toast.success(`${semester} deleted.`)
+      if (remaining.length) changeSemester(remaining[0].name)
+      else {
+        setWorkspace({ offerings: [], instructors: [], rooms: [], constraints: [], scheduleBlocks: [], labs: [] })
+        setSemester('')
+      }
+    } catch (error) {
+      toast.error(`Could not delete semester: ${error.message}`)
+    }
+  }
+
+  function toggleRoomAvailability(roomId, selection) {
+    setRoomAvailabilityDraft((current) => {
+      const selected = current[roomId] || []
+      return { ...current, [roomId]: selected.includes(selection) ? selected.filter((item) => item !== selection) : [...selected, selection] }
+    })
+  }
+
+  async function saveRoomAvailability(room) {
+    const roomId = room.id || room._id
+    setSavingRoomAvailabilityId(roomId)
+    try {
+      const saved = await request(`/api/planning/rooms/${encodeURIComponent(roomId)}/availability/${encodeURIComponent(semester)}`, {
+        method: 'PUT', body: JSON.stringify({ availableBlocks: roomAvailabilityDraft[roomId] || [] }),
+      })
+      setWorkspace((current) => ({ ...current, rooms: current.rooms.map((item) => (item.id || item._id) === roomId ? { ...item, availableBlocks: saved.availableBlocks } : item) }))
+      toast.success(`${room.roomNumber} availability saved for ${semester}.`)
+    } catch (error) {
+      toast.error(`Could not save room availability: ${error.message}`)
+    } finally {
+      setSavingRoomAvailabilityId(null)
     }
   }
 
@@ -360,22 +468,33 @@ export default function App() {
     })
   }
 
+  function updateInstructorSettings(instructorId, key, value) {
+    setInstructorSettingsDraft((current) => ({ ...current, [instructorId]: { ...(current[instructorId] || {}), [key]: value } }))
+  }
+
+  function toggleInstructorSettingList(instructorId, key, value) {
+    const selected = instructorSettingsDraft[instructorId]?.[key] || []
+    updateInstructorSettings(instructorId, key, selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value])
+  }
+
   async function saveInstructorAvailability(instructor) {
     const instructorId = instructor.id || instructor._id
     const availableBlocks = instructorAvailabilityDraft[instructorId] || []
-    if (!availableBlocks.length) {
-      toast.error('Select at least one available day and block before saving.')
-      return
-    }
     setSavingInstructorAvailabilityId(instructorId)
     try {
       const saved = await request(`/api/planning/instructors/${encodeURIComponent(instructorId)}/availability/${encodeURIComponent(semester)}`, {
         method: 'PUT',
-        body: JSON.stringify({ availableBlocks }),
+        body: JSON.stringify({
+          availableBlocks,
+          maximumCourseLoad: Number(instructorSettingsDraft[instructorId]?.maximumCourseLoad ?? instructor.semesterMaximumCourseLoad ?? instructor.maximumCourseLoad ?? 2),
+          preferredCourses: String(instructorSettingsDraft[instructorId]?.preferredCourses ?? (instructor.semesterPreferredCourses ?? instructor.preferredCourses ?? []).join(',')).split(',').map((value) => value.trim()).filter(Boolean),
+          preferredDays: instructorSettingsDraft[instructorId]?.preferredDays ?? instructor.semesterPreferredDays ?? [],
+          preferredTimeBlocks: instructorSettingsDraft[instructorId]?.preferredTimeBlocks ?? instructor.semesterPreferredTimeBlocks ?? [],
+        }),
       })
       setWorkspace((current) => ({
         ...current,
-        instructors: current.instructors.map((item) => (item.id || item._id) === instructorId ? { ...item, semesterAvailableBlocks: saved.availableBlocks } : item),
+        instructors: current.instructors.map((item) => (item.id || item._id) === instructorId ? { ...item, semesterAvailableBlocks: saved.availableBlocks, semesterMaximumCourseLoad: saved.maximumCourseLoad, semesterPreferredCourses: saved.preferredCourses, semesterPreferredDays: saved.preferredDays, semesterPreferredTimeBlocks: saved.preferredTimeBlocks } : item),
       }))
       toast.success(`${instructor.name || 'Instructor'} availability saved for ${semester}.`)
     } catch (error) {
@@ -430,8 +549,8 @@ export default function App() {
   function downloadImportCsvTemplate(kind) {
     const templates = {
       Courses: {
-        headers: ['Semester', 'CourseCode', 'CourseTitle', 'Credits', 'HistoricalEnrollment', 'PredictedEnrollment', 'RequiresLab', 'RequiredEquipment', 'CrossListedWith', 'CoLocationGroup', 'InstructorEmail', 'RoomNumber'],
-        row: [semester, 'CSI 501', 'Algorithms', '3', '40', '42', 'false', 'Projector', '', '', '', ''],
+        headers: ['Semester', 'CourseCode', 'CourseTitle', 'Credits', 'HistoricalEnrollment', 'PredictedEnrollment', 'NumberOfSections', 'RequiresLab', 'RequiredEquipment', 'CrossListedWith', 'CoLocationGroup', 'InstructorEmail', 'RoomNumber'],
+        row: [semester, 'CSI 501', 'Algorithms', '3', '40', '42', '1', 'false', 'Projector', '', '', '', ''],
       },
       Instructors: {
         headers: ['InstructorEmail', 'InstructorName', 'AcademicRank', 'QualifiedCourses', 'PreferredCourses', 'PreferredTimeBlocks', 'MaximumCourseLoad', 'PrefersBackToBack'],
@@ -499,19 +618,7 @@ export default function App() {
     loadWorkspace();
   }, [semester]);
 
-  useEffect(() => setSemesterInput(semester), [semester]);
-
-  function commitSemesterInput() {
-    const nextSemester = semesterInput.trim()
-    if (!nextSemester) {
-      setSemesterInput(semester)
-      return
-    }
-    if (nextSemester !== semester) {
-      setSelectedOfferingIds([])
-      setSemester(nextSemester)
-    }
-  }
+  useEffect(() => { loadSemesters() }, []);
 
   useEffect(() => {
     if (Array.isArray(workspace.scheduleBlocks)) setScheduleBlockDraft(workspace.scheduleBlocks)
@@ -523,6 +630,20 @@ export default function App() {
       item.semesterAvailableBlocks ?? item.availableBlocks ?? [],
     ]).filter(([id]) => id)))
   }, [workspace.instructors]);
+
+  useEffect(() => {
+    setInstructorSettingsDraft(Object.fromEntries(workspace.instructors.map((item) => [
+      item.id || item._id,
+      { maximumCourseLoad: item.semesterMaximumCourseLoad ?? item.maximumCourseLoad ?? 2, preferredCourses: (item.semesterPreferredCourses ?? item.preferredCourses ?? []).join(', '), preferredDays: item.semesterPreferredDays ?? [], preferredTimeBlocks: item.semesterPreferredTimeBlocks ?? [] },
+    ]).filter(([id]) => id)))
+  }, [workspace.instructors]);
+
+  useEffect(() => {
+    setRoomAvailabilityDraft(Object.fromEntries(workspace.rooms.map((room) => [
+      room.id || room._id,
+      room.availableBlocks ?? [],
+    ]).filter(([id]) => id)))
+  }, [workspace.rooms]);
 
   useEffect(() => {
     if (!draft || savedDraftId) return undefined
@@ -934,10 +1055,11 @@ export default function App() {
     `${item.name || ''} ${item.type || ''} ${item.priority || ''} ${item.description || ''} ${item.enabled === true || item.enabled === 'true' || item.enabled === 1 ? 'enabled active' : 'disabled inactive'}`
       .toLowerCase().includes(constraintSearch.toLowerCase())
   )), [workspace.constraints, constraintSearch]);
-  const filteredSavedDrafts = useMemo(() => savedDrafts.filter((item) => (
+  const semesterSavedDrafts = useMemo(() => savedDrafts.filter((item) => item.semester === semester), [savedDrafts, semester]);
+  const filteredSavedDrafts = useMemo(() => semesterSavedDrafts.filter((item) => (
     `${item.name || ''} ${item.semester || ''} ${item.status || ''} ${item.createdAtUtc || ''}`
       .toLowerCase().includes(savedDraftSearch.toLowerCase())
-  )), [savedDrafts, savedDraftSearch]);
+  )), [semesterSavedDrafts, savedDraftSearch]);
   const days = SCHEDULE_DAYS;
   const scheduleDays = [...days, 'Asynchronous'];
   const enabledInstructorBlocks = (workspace.scheduleBlocks || []).filter((block) => block.enabled && block.courseTypes?.length)
@@ -1082,8 +1204,16 @@ export default function App() {
   }), [workspace.instructors, draft?.sections])
 
   async function generateDraft(skipUnsavedConfirmation = false) {
+    if (!workspace.offerings.length) {
+      toast.error(`No course offerings exist for ${semester}. Add or import courses before generating a draft.`)
+      return
+    }
     if (!selectedOfferingIds.length) {
       toast.error('Select at least one course offering to generate a draft.')
+      return
+    }
+    if (!workspace.instructors.some((instructor) => (instructor.semesterAvailableBlocks ?? instructor.availableBlocks ?? []).length > 0)) {
+      toast.error(`Configure instructor availability for ${semester} before generating a schedule.`)
       return
     }
     if (draft && !savedDraftId && !skipUnsavedConfirmation) {
@@ -1315,6 +1445,7 @@ export default function App() {
             roomId: editForm.roomId || '',
             day: editForm.day,
             timeBlock: editForm.timeBlock,
+            sectionNumber: editingSection.sectionNumber ?? 1,
           }),
         }
       )
@@ -1695,19 +1826,46 @@ export default function App() {
             <div className="controls">
               <label>
                 Semester
-                <input
-                  list="semester-options"
-                  value={semesterInput}
-                  onChange={(event) => setSemesterInput(event.target.value)}
-                  onBlur={commitSemesterInput}
-                  onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
-                  aria-label="Semester. Choose a preset or type a future semester."
-                />
-                <datalist id="semester-options"><option value="Fall 2026" /><option value="Spring 2027" /><option value="Fall 2027" /><option value="Spring 2028" /></datalist>
+                <select aria-label="Active semester" value={semester} onChange={(event) => changeSemester(event.target.value)} disabled={!semesters.length || workspaceLoading || loading || savingRoomAvailabilityId || savingInstructorAvailabilityId || savingScheduleBlocks || importLoading || importConfirming}>
+                  {!semesters.length && semester && <option value={semester}>{semester}</option>}
+                  {semesters.map((item) => <option key={item.id || item.name} value={item.name}>{item.name}</option>)}
+                </select>
               </label>
               <button onClick={loadWorkspace} disabled={workspaceLoading} aria-label="Refresh planning workspace">{workspaceLoading ? 'Loading…' : '↻ Refresh'}</button>
             </div>
           </header>
+          <details className="semester-management">
+            <summary>Manage semesters</summary>
+            <div className="semester-management-panel">
+              <form onSubmit={createSemester} className="semester-create-form">
+                <h2>Add semester</h2>
+                <div className="semester-form-row">
+                  <label>Term<select value={semesterForm.term} onChange={(event) => setSemesterForm((current) => ({ ...current, term: event.target.value }))}><option>Spring</option><option>Summer</option><option>Fall</option><option>Winter</option></select></label>
+                  <label>Year<input type="number" min="2000" max="2100" value={semesterForm.year} onChange={(event) => setSemesterForm((current) => ({ ...current, year: event.target.value }))} required /></label>
+                  <label>Start date<input type="date" value={semesterForm.startDate} onChange={(event) => setSemesterForm((current) => ({ ...current, startDate: event.target.value }))} /></label>
+                  <label>End date<input type="date" value={semesterForm.endDate} onChange={(event) => setSemesterForm((current) => ({ ...current, endDate: event.target.value }))} /></label>
+                </div>
+                <label>Copy settings from<select value={semesterForm.copyFromSemester} onChange={(event) => setSemesterForm((current) => ({ ...current, copyFromSemester: event.target.value }))}><option value="">Create a blank semester</option>{semesters.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
+                <div className="semester-copy-options" aria-label="Settings to copy">
+                  {[
+                    ['copyCourseOfferings', 'Course offerings'],
+                    ['copyInstructorAvailability', 'Instructor availability'],
+                    ['copyRoomAvailability', 'Room availability'],
+                    ['copyUniversityBlocks', 'University blocks'],
+                    ['copyConstraints', 'Constraints'],
+                  ].map(([key, label]) => <label key={key}><input type="checkbox" checked={semesterForm[key]} disabled={!semesterForm.copyFromSemester} onChange={(event) => setSemesterForm((current) => ({ ...current, [key]: event.target.checked }))} />{label}</label>)}
+                </div>
+                <button className="primary" type="submit">Create {semesterForm.term} {semesterForm.year}</button>
+              </form>
+              <section className="semester-delete-form">
+                <h2>Delete active semester</h2>
+                <p>{semesterDraftCount === null ? 'Review semester contents before deletion.' : `${semesterDraftCount} saved draft(s) and ${workspace.offerings.length} course offering(s) will be deleted. Shared instructors, courses, and rooms will remain.`}</p>
+                <button type="button" onClick={async () => { setSemesterDeleteConfirmation(''); try { const drafts = await request('/api/schedules/drafts'); setSemesterDraftCount((drafts || []).filter((item) => item.semester === semester).length) } catch (error) { toast.error(`Could not inspect saved drafts: ${error.message}`) } }}>Review deletion</button>
+                <label>Type <strong>{semester}</strong> to confirm<input value={semesterDeleteConfirmation} onChange={(event) => setSemesterDeleteConfirmation(event.target.value)} disabled={semesterDraftCount === null} /></label>
+                <button type="button" className="danger-button" onClick={deleteSemester} disabled={semesterDraftCount === null || semesterDeleteConfirmation !== semester}>Delete semester and its data</button>
+              </section>
+            </div>
+          </details>
           {view !== 'print' && <WorkflowProgress
             activeStep={view}
             completedSteps={[
@@ -1906,7 +2064,7 @@ export default function App() {
                             <div className="instructor-card-head">
                               <span className="instructor-avatar" aria-hidden="true">{initials}</span>
                               <div className="instructor-identity"><h3>{item.name || 'Unnamed instructor'}</h3><span>{item.email || 'Email not provided'}</span></div>
-                              <div className="load-badge"><strong>{item.maximumCourseLoad ?? '—'}</strong><small>max courses</small></div>
+                              <div className="load-badge"><strong>{item.semesterMaximumCourseLoad ?? item.maximumCourseLoad ?? '—'}</strong><small>max courses</small></div>
                             </div>
                             <div className="instructor-card-section">
                               <span className="instructor-section-label">QUALIFIED COURSES</span>
@@ -1914,7 +2072,16 @@ export default function App() {
                             </div>
                             <div className="instructor-card-section preferred-courses-section">
                               <span className="instructor-section-label">PREFERRED COURSES</span>
-                              {preferredCourses.length ? <div className="instructor-tags preferred-course-tags">{preferredCourses.map((course) => <span className="instructor-tag" key={course}>{course}</span>)}</div> : <p className="instructor-missing">No preferred courses listed</p>}
+                              {(item.semesterPreferredCourses ?? preferredCourses).length ? <div className="instructor-tags preferred-course-tags">{(item.semesterPreferredCourses ?? preferredCourses).map((course) => <span className="instructor-tag" key={course}>{course}</span>)}</div> : <p className="instructor-missing">No preferred courses listed for {semester}</p>}
+                            </div>
+                            <div className="instructor-semester-settings">
+                              <label>Maximum course load<input type="number" min="0" value={instructorSettingsDraft[instructorId]?.maximumCourseLoad ?? 2} onChange={(event) => updateInstructorSettings(instructorId, 'maximumCourseLoad', event.target.value)} /></label>
+                              <label>Preferred courses<input value={instructorSettingsDraft[instructorId]?.preferredCourses ?? ''} placeholder="CSI 503, CSI 508" onChange={(event) => updateInstructorSettings(instructorId, 'preferredCourses', event.target.value)} /></label>
+                              <fieldset><legend>Preferred days</legend>{days.map((day) => <label key={day}><input type="checkbox" checked={(instructorSettingsDraft[instructorId]?.preferredDays || []).includes(day)} onChange={() => toggleInstructorSettingList(instructorId, 'preferredDays', day)} />{day}</label>)}</fieldset>
+                              <fieldset><legend>Preferred day and time</legend>{days.flatMap((day) => enabledInstructorBlocks.filter((block) => block.category !== 'Asynchronous').map((block) => {
+                                const selection = `${day} ${block.timeBlock}`
+                                return <label key={selection}><input type="checkbox" checked={(instructorSettingsDraft[instructorId]?.preferredTimeBlocks || []).includes(selection)} onChange={() => toggleInstructorSettingList(instructorId, 'preferredTimeBlocks', selection)} />{day} · {block.label}</label>
+                              }))}</fieldset>
                             </div>
                             <div className="instructor-card-section availability-section">
                               <span className="instructor-section-label">{semester.toUpperCase()} AVAILABILITY</span>
@@ -1988,9 +2155,23 @@ export default function App() {
                             {(availableBlocks.length > 0 || item.availableBlocks !== undefined) && (
                               <div className="room-card-section room-availability">
                                 <span className="room-section-label">AVAILABLE BLOCKS <small>{availableBlocks.length}</small></span>
-                                {availableBlocks.length ? <div className="room-tags">{availableBlocks.map((block, index) => <span className="room-time-tag" key={`${block}-${index}`}>{block}</span>)}</div> : <p className="room-missing">Availability not specified</p>}
+                                {availableBlocks.length ? <div className="room-tags">{availableBlocks.map((block, index) => <span className="room-time-tag" key={`${block}-${index}`}>{block}</span>)}</div> : <p className="room-missing">Unavailable for this semester</p>}
                               </div>
                             )}
+                            <details className="room-availability-editor">
+                              <summary>Set {semester} availability</summary>
+                              <div className="room-availability-options">
+                                {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((day) => <fieldset key={day}>
+                                  <legend>{day}</legend>
+                                  {(workspace.scheduleBlocks || []).filter((block) => block.enabled && block.courseTypes?.length && block.category !== 'Asynchronous').map((block) => {
+                                    const selection = `${day} ${block.timeBlock}`
+                                    const roomId = item.id || item._id
+                                    return <label key={selection}><input type="checkbox" checked={(roomAvailabilityDraft[roomId] || []).includes(selection)} onChange={() => toggleRoomAvailability(roomId, selection)} />{block.label}</label>
+                                  })}
+                                </fieldset>)}
+                              </div>
+                              <button type="button" onClick={() => saveRoomAvailability(item)} disabled={workspaceLoading || savingRoomAvailabilityId === (item.id || item._id)}>{savingRoomAvailabilityId === (item.id || item._id) ? 'Saving…' : `Save ${semester} availability`}</button>
+                            </details>
                           </article>
                         )
                       })}
@@ -2118,7 +2299,7 @@ export default function App() {
                       {['Courses', 'Instructors', 'Rooms', 'InstructorAvailability', 'RoomAvailability', 'Labs', 'Constraints'].map((kind) => <button type="button" key={kind} onClick={() => downloadImportCsvTemplate(kind)}>Download {kind.replace(/([a-z])([A-Z])/g, '$1 $2')} CSV</button>)}
                     </div>
                     <div className="import-format-notes">
-                      <p><b>CourseOfferings:</b> Semester, CourseCode, CourseTitle, Credits, HistoricalEnrollment, PredictedEnrollment, RequiresLab, RequiredEquipment, CrossListedWith, CoLocationGroup, InstructorEmail, RoomNumber</p>
+                    <p><b>CourseOfferings:</b> Semester, CourseCode, CourseTitle, Credits, HistoricalEnrollment, PredictedEnrollment, NumberOfSections, RequiresLab, RequiredEquipment, CrossListedWith, CoLocationGroup, InstructorEmail, RoomNumber</p>
                       <p><b>Instructors:</b> InstructorEmail, InstructorName, AcademicRank, QualifiedCourses, PreferredCourses, PreferredTimeBlocks, MaximumCourseLoad, PrefersBackToBack. Email is required and normalized to lowercase.</p>
                       <p><b>InstructorAvailability:</b> InstructorEmail or InstructorName, Day, TimeBlock. Either identifier works; if both are present, email is matched first. Semester is optional and, when supplied, must match the selected semester.</p>
                       <p><b>Rooms:</b> RoomNumber, Building, Capacity, RoomType, Equipment</p>
@@ -2380,7 +2561,7 @@ export default function App() {
                 <h2>Course schedule</h2>
                 <table>
                   <thead><tr><th scope="col">Course</th><th scope="col">Instructor</th><th scope="col">Room</th><th scope="col">Day</th><th scope="col">Time</th></tr></thead>
-                  <tbody>{(draft.sections || []).map((section, index) => <tr key={`${section.courseCode}-${index}`}><td>{section.courseCode || '—'}</td><td>{section.instructorName || 'Unassigned'}</td><td>{section.roomNumber || 'Unassigned'}</td><td>{section.day || 'Unassigned'}</td><td>{section.timeBlock || 'Unassigned'}</td></tr>)}</tbody>
+                  <tbody>{(draft.sections || []).map((section, index) => <tr key={`${section.courseCode}-${section.sectionNumber || index + 1}`}><td>{section.courseCode || '—'}{section.sectionNumber > 1 || (draft.sections || []).filter(item => item.courseOfferingId === section.courseOfferingId).length > 1 ? ` · Section ${section.sectionNumber || index + 1}` : ''}</td><td>{section.instructorName || 'Unassigned'}</td><td>{section.roomNumber || 'Unassigned'}</td><td>{section.day || 'Unassigned'}</td><td>{section.timeBlock || 'Unassigned'}</td></tr>)}</tbody>
                 </table>
               </section>
             </section>
@@ -2484,13 +2665,13 @@ export default function App() {
                   <p>Reopen a saved version to review assignments and continue planning.</p>
                 </div>
                 <div className="saved-header-actions">
-                  <span className="saved-count">{filteredSavedDrafts.length} <small>of {savedDrafts.length} drafts</small></span>
+                  <span className="saved-count">{filteredSavedDrafts.length} <small>of {semesterSavedDrafts.length} {semester} drafts</small></span>
                   <button onClick={() => loadDrafts(true)} disabled={draftsLoading}>{draftsLoading ? 'Refreshing…' : '↻ Refresh'}</button>
                 </div>
               </div>
               {draftsLoading ? (
                 <div className="empty-state" role="status" aria-live="polite"><span className="loading-spinner" aria-hidden="true" /> <h2>Loading saved drafts…</h2></div>
-              ) : savedDrafts.length ? (
+              ) : semesterSavedDrafts.length ? (
                 <>
                   <label className="saved-search"><span aria-hidden="true">⌕</span><input aria-label="Search saved drafts" placeholder="Search by draft name, semester, or status" value={savedDraftSearch} onChange={(event) => setSavedDraftSearch(event.target.value)} /></label>
                   <section className="draft-comparison-panel" aria-labelledby="draft-comparison-title">
@@ -2505,14 +2686,14 @@ export default function App() {
                       <label>Draft A
                         <select value={compareDraftAId} onChange={(event) => { setCompareDraftAId(event.target.value); setDraftComparison(null) }}>
                           <option value="">Select a saved draft</option>
-                          {savedDrafts.map((item) => <option key={item.id || item._id} value={item.id || item._id}>{item.name || 'Untitled draft'} · {item.semester || 'Semester not specified'}</option>)}
+                          {semesterSavedDrafts.map((item) => <option key={item.id || item._id} value={item.id || item._id}>{item.name || 'Untitled draft'}</option>)}
                         </select>
                       </label>
                       <span className="comparison-versus" aria-hidden="true">vs</span>
                       <label>Draft B
                         <select value={compareDraftBId} onChange={(event) => { setCompareDraftBId(event.target.value); setDraftComparison(null) }}>
                           <option value="">Select a saved draft</option>
-                          {savedDrafts.map((item) => <option key={item.id || item._id} value={item.id || item._id}>{item.name || 'Untitled draft'} · {item.semester || 'Semester not specified'}</option>)}
+                          {semesterSavedDrafts.map((item) => <option key={item.id || item._id} value={item.id || item._id}>{item.name || 'Untitled draft'}</option>)}
                         </select>
                       </label>
                       <button className="primary" type="button" onClick={compareDrafts} disabled={comparisonLoading || !compareDraftAId || !compareDraftBId || compareDraftAId === compareDraftBId}>
@@ -2675,6 +2856,7 @@ export default function App() {
                   <dl className="course-details-grid">
                     <div><dt>Historical enrollment</dt><dd>{courseDetails.historicalEnrollment ?? '—'}</dd></div>
                     <div><dt>Predicted enrollment</dt><dd>{courseDetails.predictedEnrollment ?? '—'}</dd></div>
+                    <div><dt>Sections</dt><dd>{courseDetails.numberOfSections ?? 1}</dd></div>
                   </dl>
                 </section>
                 <section className="course-details-section">
