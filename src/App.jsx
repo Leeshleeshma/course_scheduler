@@ -2255,7 +2255,7 @@ function WorkspaceApp({ user, onLogout }) {
                   <span className={`validation-pill ${validationStatus}`} role="status" aria-live="polite">{validationLoading ? <><span className="inline-spinner" aria-hidden="true" />Validating…</> : validationStatus === 'valid' ? '✓ Validated' : validationStatus === 'issues' ? '⚠ Needs review' : '○ Not validated'}</span>
                   <small>Select a card to edit instructor, room, day, or time.</small>
                 </div>
-                <details className="schedule-utilization collapsible-schedule-section" close>
+                <details className="schedule-utilization collapsible-schedule-section">
                   <summary className="utilization-header">
                     <div><span className="eyebrow">SCHEDULE OVERVIEW</span><h2 id="schedule-utilization-title">Schedule utilization</h2><p>{hasScheduleFilters ? 'Summary for the courses matching the current filters.' : 'Review how courses, rooms, and instructors are distributed.'}</p></div>
                     <span className="utilization-course-count">{filteredScheduleSections.length} course(s)</span>
@@ -2332,7 +2332,7 @@ function WorkspaceApp({ user, onLogout }) {
                     </div>
                   ))}
                 </div>
-                <details className="workload-panel collapsible-schedule-section" close>
+                <details className="workload-panel collapsible-schedule-section">
                   <summary className="workload-header">
                     <div>
                       <span className="eyebrow">INSTRUCTOR LOAD</span>
